@@ -9,6 +9,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { GoogleIcon } from '../components/GoogleIcon'
 import {
@@ -166,6 +167,12 @@ export function SettingsPage() {
               )}
             </div>
           )}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-800">
+            <span>Review how MoneyFlow collects, stores, and protects your data.</span>
+            <Link to="/privacy" className="font-medium text-teal-700 hover:underline dark:text-teal-400">
+              Privacy Policy
+            </Link>
+          </div>
         </CardContent>
       </Card>
 

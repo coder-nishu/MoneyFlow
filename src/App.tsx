@@ -11,6 +11,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { ForecastPage } from './pages/ForecastPage'
 import { LoansPage } from './pages/LoansPage'
 import { OnboardingPage } from './pages/OnboardingPage'
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage'
 import { RecurringPage } from './pages/RecurringPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SavingsPage } from './pages/SavingsPage'
@@ -70,10 +71,19 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <MoneyFlowProvider>
-          <AppShell />
-          <Toaster position="bottom-right" richColors closeButton />
-        </MoneyFlowProvider>
+        <Routes>
+          {/* Public, unauthenticated legal page — bypasses app loading & PIN lock */}
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route
+            path="*"
+            element={
+              <MoneyFlowProvider>
+                <AppShell />
+                <Toaster position="bottom-right" richColors closeButton />
+              </MoneyFlowProvider>
+            }
+          />
+        </Routes>
       </BrowserRouter>
     </QueryClientProvider>
   )
