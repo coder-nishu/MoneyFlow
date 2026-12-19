@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Local promo video workspace (not pushed to GitHub)
+promo-video/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

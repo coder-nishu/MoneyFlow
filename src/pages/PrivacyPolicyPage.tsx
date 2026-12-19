@@ -44,10 +44,7 @@ export function PrivacyPolicyPage() {
           </div>
           <h1 className="text-3xl font-bold tracking-tight">MoneyFlow Privacy Policy</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Draft prepared from codebase audit · Effective / Last Updated:{' '}
-            <span className="font-medium text-amber-700 dark:text-amber-300">
-              [CONFIRM DATE BEFORE PUBLISHING]
-            </span>
+            Last Updated: December 19, 2026
           </p>
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             This Privacy Policy describes how <strong>MoneyFlow</strong> collects, stores, uses, and
@@ -70,9 +67,9 @@ export function PrivacyPolicyPage() {
           </div>
           <ul className="list-disc space-y-1 pl-5 leading-relaxed">
             <li>
-              <strong>Operator / Owner Name & Contact Email:</strong> Replace all{' '}
-              <code>[CONFIRM ...]</code> placeholders below with your legal name or organization and
-              a monitored support email address.
+              <strong>Operator / Owner Name:</strong> Replace{' '}
+              <code>[CONFIRM FULL NAME OR ORGANIZATION]</code> below if you want a formal legal name
+              listed. Support email is set to <code>nishatkh1582@gmail.com</code>.
             </li>
             <li>
               <strong>Data Retention Policy:</strong> Define how long cloud database records and
@@ -395,9 +392,17 @@ export function PrivacyPolicyPage() {
                 <em>Clear All Data</em> in Settings clears <strong>local browser data only</strong>.
                 It does not yet automatically delete your cloud PostgreSQL records. To request full
                 deletion of your cloud account and associated data, contact{' '}
-                <span className="font-medium text-amber-700 dark:text-amber-300">
-                  [CONFIRM SUPPORT EMAIL]
-                </span>
+                <a
+                  href="mailto:nishatkh1582@gmail.com?subject=%5BMoneyFlow%5D%20Data%20Deletion%20Request"
+                  className="font-medium text-teal-700 underline hover:text-teal-600 dark:text-teal-400"
+                >
+                  nishatkh1582@gmail.com
+                </a>{' '}
+                (or via the{' '}
+                <Link to="/contact" className="font-medium text-teal-700 underline dark:text-teal-400">
+                  Contact page
+                </Link>
+                )
                 .
               </li>
               <li>
@@ -449,9 +454,17 @@ export function PrivacyPolicyPage() {
               </span>
               <br />
               Privacy &amp; Data Deletion Contact:{' '}
-              <span className="font-medium text-amber-700 dark:text-amber-300">
-                [CONFIRM CONTACT EMAIL]
-              </span>
+              <a
+                href="mailto:nishatkh1582@gmail.com"
+                className="font-medium text-teal-700 underline hover:text-teal-600 dark:text-teal-400"
+              >
+                nishatkh1582@gmail.com
+              </a>{' '}
+              (or via the{' '}
+              <Link to="/contact" className="font-medium text-teal-700 underline dark:text-teal-400">
+                Contact page
+              </Link>
+              )
               <br />
               Governing Law / Jurisdiction:{' '}
               <span className="font-medium text-amber-700 dark:text-amber-300">

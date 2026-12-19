@@ -168,10 +168,15 @@ export function SettingsPage() {
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-800">
-            <span>Review how MoneyFlow collects, stores, and protects your data.</span>
-            <Link to="/privacy" className="font-medium text-teal-700 hover:underline dark:text-teal-400">
-              Privacy Policy
-            </Link>
+            <span>Questions or privacy requests? Reach out anytime.</span>
+            <div className="flex items-center gap-3">
+              <Link to="/contact" className="font-medium text-teal-700 hover:underline dark:text-teal-400">
+                Contact
+              </Link>
+              <Link to="/privacy" className="font-medium text-teal-700 hover:underline dark:text-teal-400">
+                Privacy Policy
+              </Link>
+            </div>
           </div>
         </CardContent>
       </Card>

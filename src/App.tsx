@@ -7,6 +7,7 @@ import { Skeleton } from './components/ui'
 import { AccountsPage } from './pages/AccountsPage'
 import { BudgetsPage } from './pages/BudgetsPage'
 import { CalendarPage } from './pages/CalendarPage'
+import { ContactPage } from './pages/ContactPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ForecastPage } from './pages/ForecastPage'
 import { LoansPage } from './pages/LoansPage'
@@ -72,8 +73,9 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          {/* Public, unauthenticated legal page — bypasses app loading & PIN lock */}
+          {/* Public, unauthenticated legal & support pages — bypass app loading & PIN lock */}
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/contact" element={<ContactPage />} />
           <Route
             path="*"
             element={

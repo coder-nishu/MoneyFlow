@@ -252,7 +252,11 @@ export function Layout({ children }: { children: ReactNode }) {
           <p className="text-center text-[10px] text-slate-400">
             <kbd className="font-mono">⌘K</kbd> search · <kbd className="font-mono">N</kbd> add · <kbd className="font-mono">H</kbd> hide ৳
           </p>
-          <p className="text-center text-[10px] text-slate-400">
+          <p className="flex items-center justify-center gap-2 text-[10px] text-slate-400">
+            <Link to="/contact" className="hover:text-teal-600 hover:underline dark:hover:text-teal-400">
+              Contact
+            </Link>
+            <span>·</span>
             <Link to="/privacy" className="hover:text-teal-600 hover:underline dark:hover:text-teal-400">
               Privacy Policy
             </Link>
