@@ -227,7 +227,10 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
   )
 
   const applyCatchUp = useCallback(
-    async (current: MoneyFlowDataset): Promise<MoneyFlowDataset> => {
+    async (
+      current: MoneyFlowDataset,
+      syncContext?: { mode: 'local' | 'cloud'; userId: string },
+    ): Promise<MoneyFlowDataset> => {
       const todayKey = getDateKeyInTimezone(new Date(), current.preferences.timezone)
       const result = runRecurrenceCatchUp({
         rules: current.recurringRules,
@@ -255,6 +258,40 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         },
       )
 
+      const activeMode = syncContext?.mode ?? mode
+      const activeUserId = syncContext?.userId ?? userId
+      if (activeMode === 'cloud') {
+        for (const tx of result.newTransactions) {
+          await enqueueSyncMutation({
+            userId: activeUserId,
+            entity: 'transactions',
+            action: 'upsert',
+            recordId: tx.id,
+            payload: tx as unknown as Record<string, unknown>,
+          })
+        }
+        for (const le of result.newLedgerEntries) {
+          await enqueueSyncMutation({
+            userId: activeUserId,
+            entity: 'ledgerEntries',
+            action: 'upsert',
+            recordId: le.id,
+            payload: le as unknown as Record<string, unknown>,
+          })
+        }
+        for (const occ of result.newOccurrences) {
+          await enqueueSyncMutation({
+            userId: activeUserId,
+            entity: 'recurringOccurrences',
+            action: 'upsert',
+            recordId: occ.id,
+            payload: occ as unknown as Record<string, unknown>,
+          })
+        }
+        setPendingSyncCount(await getPendingSyncCount(activeUserId))
+        scheduleAutoSync()
+      }
+
       return {
         ...current,
         recurringOccurrences: [...current.recurringOccurrences, ...result.newOccurrences],
@@ -262,7 +299,7 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         ledgerEntries: [...current.ledgerEntries, ...result.newLedgerEntries],
       }
     },
-    [],
+    [mode, userId, scheduleAutoSync],
   )
 
   const refreshFromStorage = useCallback(async () => {
@@ -353,7 +390,10 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      const caughtUp = await applyCatchUp(loaded)
+      const caughtUp = await applyCatchUp(loaded, {
+        mode: srvHealth?.mode === 'cloud' && signedIn ? 'cloud' : 'local',
+        userId: uid,
+      })
       if (!active) return
       setDataset(caughtUp)
       setLocked(Boolean(caughtUp.preferences.privacyLockEnabled && caughtUp.preferences.privacyPinHash))
@@ -824,16 +864,22 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       }
       await db.recurringRules.put(rule)
-      setDataset((d) => ({
-        ...d,
-        recurringRules: existing
-          ? d.recurringRules.map((r) => (r.id === rule.id ? rule : r))
-          : [...d.recurringRules, rule],
-      }))
       await queueIfCloud('recurringRules', 'upsert', rule.id, rule as unknown as Record<string, unknown>)
+
+      const nextRules = existing
+        ? dataset.recurringRules.map((r) => (r.id === rule.id ? rule : r))
+        : [...dataset.recurringRules, rule]
+      const updatedDataset: MoneyFlowDataset = {
+        ...dataset,
+        recurringRules: nextRules,
+      }
+
+      // Immediately run catch-up so auto/pending entries & "My Money" update with NO page refresh!
+      const caughtUp = await applyCatchUp(updatedDataset, { mode, userId })
+      setDataset(caughtUp)
       return rule
     },
-    [dataset.recurringRules, userId, queueIfCloud],
+    [dataset, mode, userId, queueIfCloud, applyCatchUp],
   )
 
   const deleteRecurringRule = useCallback(

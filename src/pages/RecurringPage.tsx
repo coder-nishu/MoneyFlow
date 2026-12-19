@@ -316,13 +316,20 @@ export function RecurringPage() {
                         <Play className="h-3.5 w-3.5" />
                       )}
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(rule)}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      aria-label={`Edit ${rule.title}`}
+                      onClick={() => openEdit(rule)}
+                    >
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
+                      aria-label={`Delete ${rule.title}`}
                       onClick={() => void deleteRecurringRule(rule.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-rose-500" />
