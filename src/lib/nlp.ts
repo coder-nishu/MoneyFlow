@@ -29,7 +29,7 @@ const CATEGORY_KEYWORDS: Array<{ categoryId: string; keywords: string[] }> = [
   { categoryId: 'cat_rent', keywords: ['rent', 'house rent', 'flat', 'hostel', 'ভাড়া', 'বাসা'] },
   { categoryId: 'cat_utilities', keywords: ['electricity', 'electric', 'water', 'gas bill', 'desco', 'dpdc', 'wasa', 'titas', 'utility', 'bill', 'বিদ্যুৎ', 'পানি', 'গ্যাস', 'বিল'] },
   { categoryId: 'cat_internet', keywords: ['wifi', 'internet', 'broadband', 'mobile', 'recharge', 'data', 'gp', 'grameenphone', 'robi', 'banglalink', 'teletalk', 'ইন্টারনেট', 'রিচার্জ', 'ওয়াইফাই'] },
-  { categoryId: 'cat_health', keywords: ['doctor', 'medicine', 'pharmacy', 'hospital', 'clinic', 'health', 'test', 'checkup', 'ওষুধ', 'ডাক্তার', 'হাসপাতাল'] },
+  { categoryId: 'cat_health', keywords: ['doctor', 'medicine', 'pharmacy', 'hospital', 'clinic', 'health', 'blood test', 'lab test', 'medical test', 'checkup', 'ওষুধ', 'ডাক্তার', 'হাসপাতাল'] },
   { categoryId: 'cat_education', keywords: ['book', 'books', 'course', 'tuition', 'exam', 'class', 'school', 'university', 'বই', 'কোর্স', 'টিউশন'] },
   { categoryId: 'cat_shopping', keywords: ['shirt', 'pant', 'shoe', 'shoes', 'clothes', 'shopping', 'daraz', 'gadget', 'dress', 'কেনাকাটা', 'শার্ট', 'জুতা'] },
   { categoryId: 'cat_entertainment', keywords: ['movie', 'cinema', 'game', 'concert', 'hangout', 'outing', 'ticket', 'সিনেমা', 'মুভি'] },

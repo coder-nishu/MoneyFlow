@@ -225,18 +225,20 @@ export function AccountsPage() {
                     </p>
                   )}
 
-                  <div className="mt-4 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setReconcileTarget(acc)
-                        setReconcileAmount(minorToInputString(bal))
-                      }}
-                    >
-                      <Scale className="h-3.5 w-3.5" /> {t.accounts.fixBalance}
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <div className="inline-flex items-center gap-0.5">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setReconcileTarget(acc)
+                          setReconcileAmount(minorToInputString(bal))
+                        }}
+                      >
+                        <Scale className="h-3.5 w-3.5" /> {t.accounts.fixBalance}
+                      </Button>
                       <HelpTip text={t.help.fixBalance} />
-                    </Button>
+                    </div>
                     <Button variant="ghost" size="sm" onClick={() => openEdit(acc)}>
                       <Pencil className="h-3.5 w-3.5" /> Edit
                     </Button>
@@ -247,7 +249,12 @@ export function AccountsPage() {
                     >
                       <Archive className="h-3.5 w-3.5" /> Archive
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(acc)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Delete ${acc.name}`}
+                      onClick={() => setDeleteTarget(acc)}
+                    >
                       <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                     </Button>
                   </div>

@@ -155,6 +155,9 @@ export function TransactionsPage() {
           <div className="relative">
             <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
             <Input
+              id="tx-filter-search"
+              name="txSearch"
+              aria-label="Search transactions"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -165,6 +168,9 @@ export function TransactionsPage() {
             />
           </div>
           <Select
+            id="tx-filter-type"
+            name="txType"
+            aria-label="Filter by transaction type"
             value={typeFilter}
             onChange={(e) => {
               setTypeFilter(e.target.value)
@@ -174,15 +180,18 @@ export function TransactionsPage() {
             <option value="all">All Types</option>
             <option value="expense">Expense</option>
             <option value="income">Income</option>
-            <option value="transfer">Transfer</option>
+            <option value="transfer">Move Between Wallets</option>
             <option value="refund">Refund</option>
-            <option value="loan_given">Loan Given</option>
-            <option value="loan_received">Loan Received</option>
-            <option value="loan_repayment_paid">Repayment Paid</option>
-            <option value="loan_repayment_received">Repayment Received</option>
-            <option value="adjustment">Adjustment</option>
+            <option value="loan_given">Gave a Loan</option>
+            <option value="loan_received">Took a Loan</option>
+            <option value="loan_repayment_paid">Paid Back a Loan</option>
+            <option value="loan_repayment_received">Collected a Loan</option>
+            <option value="adjustment">Fix Balance (+ / -)</option>
           </Select>
           <Select
+            id="tx-filter-account"
+            name="txAccount"
+            aria-label="Filter by account"
             value={accountFilter}
             onChange={(e) => {
               setAccountFilter(e.target.value)
@@ -196,7 +205,13 @@ export function TransactionsPage() {
               </option>
             ))}
           </Select>
-          <Select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
+          <Select
+            id="tx-filter-sort"
+            name="txSort"
+            aria-label="Sort transactions"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+          >
             <option value="date_desc">Newest First</option>
             <option value="date_asc">Oldest First</option>
             <option value="amount_desc">Highest Amount</option>

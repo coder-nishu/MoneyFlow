@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { exportTransactionsToCsv, parseBackupJson, parseTransactionsCsv, serializeBackupJson } from '../lib/csv'
 import { clearUserData, db, loadUserDataset } from '../lib/db'
 import { buildSampleDataset } from '../lib/sample-data'
-import { enqueueSyncMutation, flushSyncQueue, getPendingSyncCount } from '../lib/sync'
+import { enqueueSyncMutation, flushSyncQueue, getPendingSyncCount, squashPendingUpserts } from '../lib/sync'
 
 describe('IndexedDB isolation, sync queue & backups', () => {
   it('isolates data strictly per userId and clears on logout', async () => {
@@ -61,6 +61,30 @@ describe('IndexedDB isolation, sync queue & backups', () => {
     expect(ok.remaining).toBe(0)
     await clearUserData('sync-u1')
     vi.unstubAllGlobals()
+  })
+
+  it('squashes pending unsynced upserts when a record is deleted locally', async () => {
+    await enqueueSyncMutation({
+      userId: 'sq-u1',
+      entity: 'transactions',
+      action: 'upsert',
+      recordId: 'tx-unsynced',
+      payload: { amountMinor: 100 },
+    })
+    await enqueueSyncMutation({
+      userId: 'sq-u1',
+      entity: 'ledgerEntries',
+      action: 'upsert',
+      recordId: 'le-1',
+      payload: { amountMinor: 100 },
+    })
+    expect(await getPendingSyncCount('sq-u1')).toBe(2)
+
+    const didSquash = await squashPendingUpserts('sq-u1', 'transactions', ['tx-unsynced'])
+    expect(didSquash).toBe(true)
+    await squashPendingUpserts('sq-u1', 'ledgerEntries', ['le-1'])
+    expect(await getPendingSyncCount('sq-u1')).toBe(0)
+    await clearUserData('sq-u1')
   })
 
   it('round-trips JSON backup and validates format', () => {

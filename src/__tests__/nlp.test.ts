@@ -37,6 +37,11 @@ describe('natural language quick entry parser', () => {
     expect(res.categoryId).toBe('cat_salary')
   })
 
+  it('does not falsely match "QA Test 1" as Healthcare', () => {
+    const res = parseNaturalEntry('QA Test 1', accounts, categories)
+    expect(res.categoryId).toBe('cat_other_expense')
+  })
+
   it('parses Bengali numerals and keywords', () => {
     const res = parseNaturalEntry('রিকশা ৬০ বিকাশ', accounts, categories)
     expect(res.amountMinor).toBe(6000)

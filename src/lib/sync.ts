@@ -58,6 +58,27 @@ export async function getPendingSyncCount(userId: string): Promise<number> {
   return db.syncQueue.where('userId').equals(userId).count()
 }
 
+/**
+ * Cancels pending `upsert` mutations for records that were deleted before ever
+ * syncing to the server. Returns true if at least one unsynced upsert was squashed.
+ */
+export async function squashPendingUpserts(
+  userId: string,
+  entity: SyncEntity,
+  recordIds: string[],
+): Promise<boolean> {
+  if (recordIds.length === 0) return false
+  const idSet = new Set(recordIds)
+  const matches = await db.syncQueue
+    .where('userId')
+    .equals(userId)
+    .filter((m) => m.entity === entity && m.action === 'upsert' && idSet.has(m.recordId))
+    .toArray()
+  if (matches.length === 0) return false
+  await db.syncQueue.bulkDelete(matches.map((m) => m.id))
+  return true
+}
+
 const inFlightFlushes = new Map<string, Promise<{ applied: number; failed: number; remaining: number }>>()
 
 export async function flushSyncQueue(userId: string): Promise<{

@@ -726,25 +726,27 @@ export function QuickEntryModal({
 
           {type === 'expense' && (
             <div className="space-y-2 rounded-lg border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={useSplits}
-                    onChange={(e) => {
-                      setUseSplits(e.target.checked)
-                      if (e.target.checked && splits.length === 0) {
-                        setSplits([
-                          { categoryId, amount: amount },
-                          { categoryId: 'cat_other_expense', amount: '' },
-                        ])
-                      }
-                    }}
-                    className="rounded border-slate-300"
-                  />
-                  Split across multiple categories
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={useSplits}
+                      onChange={(e) => {
+                        setUseSplits(e.target.checked)
+                        if (e.target.checked && splits.length === 0) {
+                          setSplits([
+                            { categoryId, amount: amount },
+                            { categoryId: 'cat_other_expense', amount: '' },
+                          ])
+                        }
+                      }}
+                      className="rounded border-slate-300"
+                    />
+                    Split across multiple categories
+                  </label>
                   <HelpTip text={t.help.splitExpense} />
-                </label>
+                </div>
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
                   <input
                     type="checkbox"

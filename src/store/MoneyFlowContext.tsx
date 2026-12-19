@@ -28,6 +28,7 @@ import {
   fetchCurrentUser,
   flushSyncQueue,
   getPendingSyncCount,
+  squashPendingUpserts,
   type HealthResponse,
 } from '../lib/sync'
 import { generateId, getDateKeyInTimezone } from '../lib/utils'
@@ -778,7 +779,16 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         transactions: d.transactions.filter((x) => x.id !== id),
         ledgerEntries: d.ledgerEntries.filter((e) => e.transactionId !== id),
       }))
-      await queueIfCloud('transactions', 'delete', id)
+      if (mode === 'cloud') {
+        const entryIds = snapshotEntries.map((e) => e.id)
+        const squashedTx = await squashPendingUpserts(userId, 'transactions', [id])
+        await squashPendingUpserts(userId, 'ledgerEntries', entryIds)
+        if (!squashedTx) {
+          await queueIfCloud('transactions', 'delete', id)
+        } else {
+          setPendingSyncCount(await getPendingSyncCount(userId))
+        }
+      }
 
       if (snapshotTx) {
         toast('Transaction deleted', {
@@ -799,7 +809,7 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         })
       }
     },
-    [dataset.transactions, dataset.ledgerEntries, queueIfCloud],
+    [dataset.transactions, dataset.ledgerEntries, mode, userId, queueIfCloud],
   )
 
   const upsertRecurringRule = useCallback(

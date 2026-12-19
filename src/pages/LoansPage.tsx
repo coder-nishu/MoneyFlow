@@ -192,7 +192,7 @@ export function LoansPage() {
           <CardContent className="pt-4 pb-4">
             <p className="flex items-center gap-1 text-xs text-slate-500">
               {t.loans.toReceive}
-              <HelpTip text={t.help.netLoan} />
+              <HelpTip text={t.help.toReceive} />
             </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
               {fmt(netWorth.lentOutstandingMinor)}
@@ -203,6 +203,7 @@ export function LoansPage() {
           <CardContent className="pt-4 pb-4">
             <p className="flex items-center gap-1 text-xs text-slate-500">
               {t.loans.toRepay}
+              <HelpTip text={t.help.toRepay} />
             </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
               {fmt(netWorth.borrowedOutstandingMinor)}
@@ -371,17 +372,19 @@ export function LoansPage() {
                         >
                           {t.loans.recordRepay}
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setWriteOffLoan(loan)
-                            setWriteOffAmount(String(bal.outstandingMinor / 100))
-                          }}
-                        >
-                          {t.loans.forgiveRest}
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setWriteOffLoan(loan)
+                              setWriteOffAmount(String(bal.outstandingMinor / 100))
+                            }}
+                          >
+                            {t.loans.forgiveRest}
+                          </Button>
                           <HelpTip text={t.help.forgiveLoan} />
-                        </Button>
+                        </div>
                       </>
                     )}
                     {loan.status !== 'cancelled' && bal.outstandingMinor > 0 && (

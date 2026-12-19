@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --surface: #ffffff;
     --surface-subtle: #f8fafc;
     --border-subtle: #e2e8f0;
@@ -14,6 +15,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --surface: #0f172a;
     --surface-subtle: #020617;
     --border-subtle: #1e293b;

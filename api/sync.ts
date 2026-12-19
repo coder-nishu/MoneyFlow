@@ -21,6 +21,7 @@ import {
   userPreferences,
 } from '../db/schema.js'
 import { getSession } from './_lib/auth.js'
+import { DEFAULT_CATEGORIES, ensureDefaultCategoriesForUser } from './_lib/defaultCategories.js'
 import { checkRateLimit, getClientIp, sendError, sendJson } from './_lib/http.js'
 
 const SyncMutationSchema = z.object({
@@ -100,6 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const db = getDb()
   const uid = session.userId
+  await ensureDefaultCategoriesForUser(db, uid)
   const appliedIds: string[] = []
   const errors: Array<{ id: string; error: string }> = []
 
@@ -185,23 +187,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 set: { ...(data as Partial<typeof categories.$inferInsert>), updatedAt: new Date() },
               })
             break
-          case 'transactions':
+          case 'transactions': {
+            // Ensure categoryId exists to avoid FK failure on default categories
+            let safeCategoryId = typeof data.categoryId === 'string' ? data.categoryId : null
+            if (safeCategoryId) {
+              const catRow = await db
+                .select({ id: categories.id, userId: categories.userId })
+                .from(categories)
+                .where(eq(categories.id, safeCategoryId))
+                .limit(1)
+              if (!catRow[0]) {
+                const defaultDef = DEFAULT_CATEGORIES.find((c) => c.id === safeCategoryId)
+                if (defaultDef) {
+                  await db
+                    .insert(categories)
+                    .values({ ...defaultDef, userId: uid, parentId: null, archived: false })
+                    .onConflictDoNothing()
+                } else {
+                  safeCategoryId = null
+                }
+              } else if (catRow[0].userId !== uid) {
+                // Shared default category owned by another user — keep transaction sync safe
+                safeCategoryId = null
+              }
+            }
+
             await db
               .insert(transactions)
               .values({
                 ...(data as typeof transactions.$inferInsert),
                 id: m.recordId,
+                categoryId: safeCategoryId,
                 occurredAt: data.occurredAt instanceof Date ? data.occurredAt : new Date(),
               })
               .onConflictDoUpdate({
                 target: transactions.id,
                 set: {
                   ...(data as Partial<typeof transactions.$inferInsert>),
+                  categoryId: safeCategoryId,
                   userId: uid,
                   updatedAt: new Date(),
                 },
               })
             break
+          }
           case 'ledgerEntries':
             await db
               .insert(ledgerEntries)
@@ -287,7 +316,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       appliedIds.push(m.id)
     } catch (err) {
-      errors.push({ id: m.id, error: err instanceof Error ? err.message : 'Failed to apply mutation' })
+      // Log full detail server-side, never leak raw SQL/params to clients
+      console.error('Sync mutation failed', { id: m.id, entity: m.entity, action: m.action, err })
+      errors.push({ id: m.id, error: `Failed to sync ${m.entity} (${m.action})` })
     }
   }
 

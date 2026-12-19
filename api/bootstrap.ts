@@ -20,6 +20,7 @@ import {
   userPreferences,
 } from '../db/schema.js'
 import { getSession } from './_lib/auth.js'
+import { ensureDefaultCategoriesForUser } from './_lib/defaultCategories.js'
 import { sendError, sendJson } from './_lib/http.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -34,6 +35,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const db = getDb()
     const uid = session.userId
+    await ensureDefaultCategoriesForUser(db, uid)
 
     const [
       prefs,
