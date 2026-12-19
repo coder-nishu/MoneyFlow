@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { exportTransactionsToCsv, parseBackupJson, parseTransactionsCsv, serializeBackupJson } from '../lib/csv'
 import { clearUserData, db, loadUserDataset } from '../lib/db'
 import { buildSampleDataset } from '../lib/sample-data'
-import { enqueueSyncMutation, getPendingSyncCount } from '../lib/sync'
+import { enqueueSyncMutation, flushSyncQueue, getPendingSyncCount } from '../lib/sync'
 
 describe('IndexedDB isolation, sync queue & backups', () => {
   it('isolates data strictly per userId and clears on logout', async () => {
@@ -21,7 +21,7 @@ describe('IndexedDB isolation, sync queue & backups', () => {
     expect(afterClear.accounts.length).toBe(0)
   })
 
-  it('queues offline sync mutations per user', async () => {
+  it('queues offline sync mutations per user and flushes cleanly when back online', async () => {
     await enqueueSyncMutation({
       userId: 'sync-u1',
       entity: 'transactions',
@@ -29,9 +29,38 @@ describe('IndexedDB isolation, sync queue & backups', () => {
       recordId: 'tx-1',
       payload: { amountMinor: 1000 },
     })
-    expect(await getPendingSyncCount('sync-u1')).toBe(1)
+    await enqueueSyncMutation({
+      userId: 'sync-u1',
+      entity: 'transactions',
+      action: 'upsert',
+      recordId: 'tx-2',
+      payload: { amountMinor: 2500 },
+    })
+    expect(await getPendingSyncCount('sync-u1')).toBe(2)
     expect(await getPendingSyncCount('sync-u2')).toBe(0)
+
+    // Network failure keeps queue intact (safe across reloads)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    const failed = await flushSyncQueue('sync-u1')
+    expect(failed.applied).toBe(0)
+    expect(failed.remaining).toBe(2)
+
+    // When back online, auto-flush drains everything
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { mutations: Array<{ id: string }> }
+        return new Response(
+          JSON.stringify({ appliedIds: body.mutations.map((m) => m.id), errors: [] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }),
+    )
+    const ok = await flushSyncQueue('sync-u1')
+    expect(ok.applied).toBe(2)
+    expect(ok.remaining).toBe(0)
     await clearUserData('sync-u1')
+    vi.unstubAllGlobals()
   })
 
   it('round-trips JSON backup and validates format', () => {

@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  HelpTip,
   Input,
   Label,
   Modal,
@@ -22,7 +23,7 @@ import { useMoneyFlow } from '../store/MoneyFlowContext'
 import type { Budget, BudgetPeriod } from '../types/domain'
 
 export function BudgetsPage() {
-  const { dataset, todayKey, upsertBudget, deleteBudget } = useMoneyFlow()
+  const { dataset, t, todayKey, upsertBudget, deleteBudget } = useMoneyFlow()
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Budget | null>(null)
   const [name, setName] = useState('')
@@ -324,7 +325,8 @@ export function BudgetsPage() {
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-xs">
             <input type="checkbox" checked={rollover} onChange={(e) => setRollover(e.target.checked)} />
-            Roll over unused monthly budget to next month
+            <span>{t.budgets.rollover}</span>
+            <HelpTip text={t.help.rollover} />
           </label>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>

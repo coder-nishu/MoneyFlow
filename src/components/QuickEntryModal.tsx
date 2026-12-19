@@ -6,18 +6,18 @@ import { formatMoney, minorToInputString, parseAmountToMinor } from '../lib/mone
 import { parseNaturalEntry } from '../lib/nlp'
 import { useMoneyFlow } from '../store/MoneyFlowContext'
 import type { Transaction, TransactionSplit, TransactionType } from '../types/domain'
-import { Badge, Button, Input, Label, Modal, Select, Textarea } from './ui'
+import { Badge, Button, HelpTip, Input, Label, Modal, Select, Textarea } from './ui'
 
 const TX_TYPE_OPTIONS: Array<{ value: TransactionType; label: string }> = [
-  { value: 'expense', label: 'Expense' },
-  { value: 'income', label: 'Income' },
-  { value: 'transfer', label: 'Transfer' },
-  { value: 'refund', label: 'Refund' },
-  { value: 'loan_given', label: 'Loan Given' },
-  { value: 'loan_received', label: 'Loan Received' },
-  { value: 'loan_repayment_paid', label: 'Loan Repayment (Paid)' },
-  { value: 'loan_repayment_received', label: 'Loan Repayment (Received)' },
-  { value: 'adjustment', label: 'Balance Adjustment' },
+  { value: 'expense', label: 'Expense (Spent money)' },
+  { value: 'income', label: 'Income (Received money)' },
+  { value: 'transfer', label: 'Move Between Wallets' },
+  { value: 'refund', label: 'Refund (Got money back)' },
+  { value: 'loan_given', label: 'Gave a Loan' },
+  { value: 'loan_received', label: 'Took a Loan' },
+  { value: 'loan_repayment_paid', label: 'Paid Back a Loan' },
+  { value: 'loan_repayment_received', label: 'Collected a Loan' },
+  { value: 'adjustment', label: 'Fix Balance (+ / -)' },
 ]
 
 export function QuickEntryModal({
@@ -29,7 +29,7 @@ export function QuickEntryModal({
   onClose: () => void
   editingTx?: Transaction | null
 }) {
-  const { dataset, todayKey, createTransaction, updateTransaction, upsertAccount } = useMoneyFlow()
+  const { dataset, t, todayKey, createTransaction, updateTransaction, upsertAccount } = useMoneyFlow()
   const activeAccounts = useMemo(
     () => dataset.accounts.filter((a) => !a.archived),
     [dataset.accounts],
@@ -584,9 +584,14 @@ export function QuickEntryModal({
               </Select>
             </div>
             <div>
-              <Label htmlFor="tx-amount">
+              <Label htmlFor="tx-amount" className="flex items-center gap-1">
                 Amount ({dataset.preferences.currency})
-                {type === 'adjustment' ? ' (+ / -)' : ''}
+                {type === 'adjustment' && (
+                  <>
+                    <span>(+ / -)</span>
+                    <HelpTip text={t.help.adjustment} />
+                  </>
+                )}
               </Label>
               <Input
                 id="tx-amount"
@@ -689,7 +694,10 @@ export function QuickEntryModal({
           {(type === 'transfer' || type.startsWith('loan')) && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="tx-fee">Fee (recorded separately as expense)</Label>
+                <Label htmlFor="tx-fee" className="flex items-center gap-1">
+                  {t.loans.extraCharge}
+                  <HelpTip text={t.help.fee} />
+                </Label>
                 <Input
                   id="tx-fee"
                   inputMode="decimal"
@@ -700,7 +708,10 @@ export function QuickEntryModal({
               </div>
               {type.includes('repayment') && (
                 <div>
-                  <Label htmlFor="tx-interest">Interest portion</Label>
+                  <Label htmlFor="tx-interest" className="flex items-center gap-1">
+                    {t.loans.extraInterest}
+                    <HelpTip text={t.help.interest} />
+                  </Label>
                   <Input
                     id="tx-interest"
                     inputMode="decimal"
@@ -732,6 +743,7 @@ export function QuickEntryModal({
                     className="rounded border-slate-300"
                   />
                   Split across multiple categories
+                  <HelpTip text={t.help.splitExpense} />
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
                   <input

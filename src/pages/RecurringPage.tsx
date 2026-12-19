@@ -20,6 +20,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  HelpTip,
   Input,
   Label,
   Modal,
@@ -42,6 +43,7 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export function RecurringPage() {
   const {
     dataset,
+    t,
     todayKey,
     upsertRecurringRule,
     deleteRecurringRule,
@@ -203,8 +205,9 @@ export function RecurringPage() {
               )
             }}
           >
-            <RefreshCw className="h-3.5 w-3.5" /> Run Catch-Up
+            <RefreshCw className="h-3.5 w-3.5" /> {t.recurring.checkMissed}
           </Button>
+          <HelpTip text={t.help.checkMissed} className="self-center" />
           <Button variant="outline" size="sm" onClick={() => setExcModalOpen(true)}>
             <CalendarOff className="h-3.5 w-3.5" /> Add Holiday / Leave
           </Button>
@@ -437,11 +440,14 @@ export function RecurringPage() {
               </Select>
             </div>
             <div>
-              <Label>Mode</Label>
+              <Label className="flex items-center gap-1">
+                How to save
+                <HelpTip text={t.help.recurringMode} />
+              </Label>
               <Select value={mode} onChange={(e) => setMode(e.target.value as RecurrenceMode)}>
-                <option value="auto">Auto-record transaction</option>
-                <option value="pending">Pending confirmation</option>
-                <option value="forecast">Forecast only</option>
+                <option value="auto">{t.recurring.auto}</option>
+                <option value="pending">{t.recurring.pending}</option>
+                <option value="forecast">{t.recurring.forecast}</option>
               </Select>
             </div>
           </div>

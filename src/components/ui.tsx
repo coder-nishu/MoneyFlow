@@ -1,7 +1,9 @@
 import { cva, type VariantProps } from 'class-variance-authority'
-import { X } from 'lucide-react'
+import { Info, X } from 'lucide-react'
 import {
   useEffect,
+  useRef,
+  useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
@@ -294,5 +296,65 @@ export function ProgressBar({
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div className={cn('animate-pulse rounded-lg bg-slate-200/70 dark:bg-slate-800', className)} />
+  )
+}
+
+/**
+ * Tiny accessible "i" help button that works on both desktop and mobile tap.
+ */
+export function HelpTip({
+  text,
+  label = 'More info',
+  className,
+}: {
+  text: string
+  label?: string
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const wrapperRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onOutside = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onOutside)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onOutside)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <span ref={wrapperRef} className={cn('relative inline-flex align-middle', className)}>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          setOpen((v) => !v)
+        }}
+        aria-label={label}
+        aria-expanded={open}
+        className="inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-teal-300"
+      >
+        <Info className="h-3.5 w-3.5" />
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className="animate-fade-in absolute bottom-full left-1/2 z-50 mb-1.5 w-60 -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-2.5 text-left text-[11px] leading-relaxed font-normal text-slate-700 normal-case tracking-normal shadow-lg dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        >
+          {text}
+        </span>
+      )}
+    </span>
   )
 }

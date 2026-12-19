@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -166,6 +167,48 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
 
   const userId = authUser?.id ?? LOCAL_USER_ID
   const mode: 'local' | 'cloud' = health?.mode === 'cloud' && authUser ? 'cloud' : 'local'
+  const syncTimerRef = useRef<number | null>(null)
+
+  const performSync = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (mode !== 'cloud') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      setIsSyncing(true)
+      try {
+        const result = await flushSyncQueue(userId)
+        setPendingSyncCount(result.remaining)
+        if (!opts?.silent && result.applied > 0) {
+          toast.success(`Synced ${result.applied} change${result.applied === 1 ? '' : 's'} to Neon`)
+        }
+        if (result.failed > 0 && !opts?.silent) {
+          toast.error(`${result.failed} change(s) failed to sync — saved locally & will retry`)
+        }
+      } finally {
+        setIsSyncing(false)
+      }
+    },
+    [mode, userId],
+  )
+
+  const scheduleAutoSync = useCallback(() => {
+    if (mode !== 'cloud') return
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current)
+    }
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null
+      void performSync({ silent: true })
+    }, 800)
+  }, [mode, performSync])
+
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current)
+      }
+    }
+  }, [])
 
   const queueIfCloud = useCallback(
     async (
@@ -177,8 +220,9 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
       if (mode !== 'cloud') return
       await enqueueSyncMutation({ userId, entity, action, recordId, payload })
       setPendingSyncCount(await getPendingSyncCount(userId))
+      scheduleAutoSync()
     },
-    [mode, userId],
+    [mode, userId, scheduleAutoSync],
   )
 
   const applyCatchUp = useCallback(
@@ -278,24 +322,33 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
 
       let loaded = await loadUserDataset(uid)
 
-      // If authenticated cloud mode, pull latest snapshot when online
+      // If authenticated cloud mode & online:
+      // 1. Flush any unsynced local changes FIRST so reload NEVER loses offline edits!
+      // 2. Only overwrite IndexedDB with /api/bootstrap if pending queue is completely empty.
       if (srvHealth?.mode === 'cloud' && signedIn && navigator.onLine) {
         try {
-          const bootRes = await fetch('/api/bootstrap', { credentials: 'include' })
-          if (bootRes.ok) {
-            const boot = (await bootRes.json()) as Partial<MoneyFlowDataset>
-            if (boot.accounts && boot.transactions) {
-              loaded = {
-                ...createEmptyDataset(uid),
-                ...boot,
-                preferences: boot.preferences ?? loaded.preferences,
-                categories: boot.categories && boot.categories.length > 0 ? boot.categories : loaded.categories,
+          await flushSyncQueue(uid)
+          const remainingAfterFlush = await getPendingSyncCount(uid)
+          if (remainingAfterFlush === 0) {
+            const bootRes = await fetch('/api/bootstrap', { credentials: 'include' })
+            if (bootRes.ok) {
+              const boot = (await bootRes.json()) as Partial<MoneyFlowDataset>
+              if (boot.accounts && boot.transactions) {
+                loaded = {
+                  ...createEmptyDataset(uid),
+                  ...boot,
+                  preferences: boot.preferences ?? loaded.preferences,
+                  categories:
+                    boot.categories && boot.categories.length > 0
+                      ? boot.categories
+                      : loaded.categories,
+                }
+                await replaceUserDataset(uid, loaded)
               }
-              await replaceUserDataset(uid, loaded)
             }
           }
         } catch {
-          // Neon cold-start or network issue: gracefully continue with local IndexedDB cache
+          // Neon cold-start or network issue: gracefully keep local IndexedDB data
         }
       }
 
@@ -331,36 +384,39 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
   }, [dataset.preferences.theme])
 
   const syncNow = useCallback(async () => {
-    if (mode !== 'cloud' || !isOnline || isSyncing) return
-    setIsSyncing(true)
-    try {
-      const result = await flushSyncQueue(userId)
-      setPendingSyncCount(result.remaining)
-      if (result.applied > 0) {
-        toast.success(`Synced ${result.applied} change${result.applied === 1 ? '' : 's'} to Neon`)
-      }
-      if (result.failed > 0) {
-        toast.error(`${result.failed} change(s) failed to sync and will retry`)
-      }
-    } finally {
-      setIsSyncing(false)
-    }
-  }, [mode, isOnline, isSyncing, userId])
+    await performSync({ silent: false })
+  }, [performSync])
 
-  // Online / Offline listeners + auto-sync on reconnect
+  // Auto-sync on reconnect, tab focus, or initial mount with pending queue
   useEffect(() => {
     const onOnline = () => {
       setIsOnline(true)
-      void syncNow()
+      void performSync({ silent: false })
     }
     const onOffline = () => setIsOnline(false)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        void performSync({ silent: true })
+      }
+    }
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
+      document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [syncNow])
+  }, [performSync])
+
+  // Retry pending items automatically while online (every 20s only if queue is non-empty)
+  useEffect(() => {
+    if (mode !== 'cloud' || !isOnline || pendingSyncCount === 0) return
+    const timer = window.setInterval(() => {
+      void performSync({ silent: true })
+    }, 20_000)
+    return () => window.clearInterval(timer)
+  }, [mode, isOnline, pendingSyncCount, performSync])
 
   const [nowRef] = useState(() => new Date())
   // Derived values

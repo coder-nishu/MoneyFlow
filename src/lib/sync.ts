@@ -58,54 +58,83 @@ export async function getPendingSyncCount(userId: string): Promise<number> {
   return db.syncQueue.where('userId').equals(userId).count()
 }
 
+const inFlightFlushes = new Map<string, Promise<{ applied: number; failed: number; remaining: number }>>()
+
 export async function flushSyncQueue(userId: string): Promise<{
   applied: number
   failed: number
   remaining: number
 }> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return { applied: 0, failed: 0, remaining: await getPendingSyncCount(userId) }
-  }
+  const existing = inFlightFlushes.get(userId)
+  if (existing) return existing
 
-  const pending = await db.syncQueue
-    .where('userId')
-    .equals(userId)
-    .sortBy('createdAt')
-
-  if (pending.length === 0) {
-    return { applied: 0, failed: 0, remaining: 0 }
-  }
-
-  const batch = pending.slice(0, 100)
-  try {
-    const res = await fetch('/api/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        mutations: batch.map((m) => ({
-          id: m.id,
-          entity: m.entity,
-          action: m.action,
-          recordId: m.recordId,
-          payload: m.payload,
-        })),
-      }),
-    })
-    if (!res.ok) {
-      return { applied: 0, failed: batch.length, remaining: pending.length }
+  const run = (async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return { applied: 0, failed: 0, remaining: await getPendingSyncCount(userId) }
     }
-    const result = (await res.json()) as { appliedIds?: string[]; errors?: Array<{ id: string }> }
-    const appliedIds = result.appliedIds ?? []
-    if (appliedIds.length > 0) {
-      await db.syncQueue.bulkDelete(appliedIds)
+
+    let totalApplied = 0
+    let totalFailed = 0
+
+    // Drain queue in batches of 100 until empty or a batch fails
+    while (true) {
+      const pending = await db.syncQueue
+        .where('userId')
+        .equals(userId)
+        .sortBy('createdAt')
+
+      if (pending.length === 0) break
+
+      const batch = pending.slice(0, 100)
+      try {
+        const res = await fetch('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            mutations: batch.map((m) => ({
+              id: m.id,
+              entity: m.entity,
+              action: m.action,
+              recordId: m.recordId,
+              payload: m.payload,
+            })),
+          }),
+        })
+        if (!res.ok) {
+          totalFailed += batch.length
+          break
+        }
+        const result = (await res.json()) as {
+          appliedIds?: string[]
+          errors?: Array<{ id: string }>
+        }
+        const appliedIds = result.appliedIds ?? []
+        if (appliedIds.length > 0) {
+          await db.syncQueue.bulkDelete(appliedIds)
+          totalApplied += appliedIds.length
+        }
+        const errCount = result.errors?.length ?? 0
+        totalFailed += errCount
+        // Stop looping if nothing made progress so we don't spin on persistent errors
+        if (appliedIds.length === 0 || errCount > 0) break
+      } catch {
+        totalFailed += batch.length
+        break
+      }
     }
+
     return {
-      applied: appliedIds.length,
-      failed: result.errors?.length ?? 0,
+      applied: totalApplied,
+      failed: totalFailed,
       remaining: await getPendingSyncCount(userId),
     }
-  } catch {
-    return { applied: 0, failed: batch.length, remaining: pending.length }
+  })()
+
+  inFlightFlushes.set(userId, run)
+  try {
+    return await run
+  } finally {
+    inFlightFlushes.delete(userId)
   }
 }

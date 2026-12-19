@@ -330,32 +330,58 @@ export function Layout({ children }: { children: ReactNode }) {
               <Menu className="h-5 w-5" />
             </Button>
             <div className="flex items-center gap-2">
-              <Link to="/settings" title="View sync & account status">
-                <Badge
-                  variant={mode === 'cloud' ? 'success' : isDemoData ? 'warning' : 'neutral'}
-                  className="cursor-pointer transition hover:opacity-80"
-                >
-                  {mode === 'cloud' ? (
-                    <Cloud className="h-3 w-3" />
-                  ) : isDemoData ? (
-                    <Sparkles className="h-3 w-3" />
-                  ) : (
-                    <CloudOff className="h-3 w-3" />
-                  )}
-                  {mode === 'cloud' ? 'Synced' : isDemoData ? 'Demo Mode' : 'Local'}
-                </Badge>
-              </Link>
-              {!isOnline && <Badge variant="warning">{t.offline}</Badge>}
-              {pendingSyncCount > 0 && (
+              {mode === 'cloud' && pendingSyncCount > 0 && isOnline && !isSyncing ? (
                 <button
                   type="button"
                   onClick={() => void syncNow()}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                  title="Sync now"
+                  className="cursor-pointer"
                 >
-                  <RefreshCw className={cn('h-3 w-3', isSyncing && 'animate-spin')} />
-                  {pendingSyncCount} {t.pendingSync}
+                  <Badge variant="warning" className="transition hover:opacity-80">
+                    <RefreshCw className="h-3 w-3" />
+                    {pendingSyncCount} Pending
+                  </Badge>
                 </button>
+              ) : (
+                <Link to="/settings" title="View sync & account status">
+                  <Badge
+                    variant={
+                      mode === 'cloud'
+                        ? isSyncing
+                          ? 'info'
+                          : !isOnline
+                            ? 'warning'
+                            : 'success'
+                        : isDemoData
+                          ? 'warning'
+                          : 'neutral'
+                    }
+                    className="cursor-pointer transition hover:opacity-80"
+                  >
+                    {mode === 'cloud' ? (
+                      isSyncing ? (
+                        <RefreshCw className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Cloud className="h-3 w-3" />
+                      )
+                    ) : isDemoData ? (
+                      <Sparkles className="h-3 w-3" />
+                    ) : (
+                      <CloudOff className="h-3 w-3" />
+                    )}
+                    {mode === 'cloud'
+                      ? isSyncing
+                        ? 'Syncing...'
+                        : !isOnline
+                          ? 'Offline (saved)'
+                          : 'Synced'
+                      : isDemoData
+                        ? 'Demo Mode'
+                        : 'Local'}
+                  </Badge>
+                </Link>
               )}
+              {mode !== 'cloud' && !isOnline && <Badge variant="warning">{t.offline}</Badge>}
               <button
                 type="button"
                 onClick={() => setCommandOpen(true)}

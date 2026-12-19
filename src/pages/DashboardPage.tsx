@@ -38,6 +38,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  HelpTip,
   ProgressBar,
 } from '../components/ui'
 import {
@@ -365,14 +366,18 @@ export function DashboardPage() {
         <Card>
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Balance</span>
+              <span className="flex items-center gap-1">
+                {t.availableBalance}
+                <HelpTip text={t.help.balance} />
+              </span>
               <Wallet className="h-4 w-4 text-teal-600" />
             </div>
             <p className="mt-1.5 text-xl font-bold tracking-tight tabular-nums sm:text-2xl">
               {fmt(netWorth.availableLiquidMinor)}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-              Net worth: {fmt(netWorth.netWorthMinor)}
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 tabular-nums">
+              {t.netWorth}: {fmt(netWorth.netWorthMinor)}
+              <HelpTip text={t.help.netWorth} />
             </p>
           </CardContent>
         </Card>
@@ -410,14 +415,18 @@ export function DashboardPage() {
         <Card>
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Safe Today</span>
+              <span className="flex items-center gap-1">
+                {t.safeToSpend}
+                <HelpTip text={t.help.safeToday} />
+              </span>
               <TrendingUp className="h-4 w-4 text-sky-600" />
             </div>
             <p className="mt-1.5 text-xl font-bold tracking-tight tabular-nums text-teal-700 sm:text-2xl dark:text-teal-400">
               {fmt(forecast.safeToSpendTodayMinor)}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-              Month-end: {fmt(forecast.projectedMonthEndBalanceMinor)}
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 tabular-nums">
+              {t.projectedMonthEnd}: {fmt(forecast.projectedMonthEndBalanceMinor)}
+              <HelpTip text={t.help.monthEnd} />
             </p>
           </CardContent>
         </Card>
@@ -645,7 +654,7 @@ export function DashboardPage() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between rounded-lg bg-emerald-50/70 px-3 py-2.5 dark:bg-emerald-950/25">
               <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
-                To Receive (Lent)
+                {t.lentOut}
               </span>
               <span className="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                 {fmt(netWorth.lentOutstandingMinor)}
@@ -653,7 +662,7 @@ export function DashboardPage() {
             </div>
             <div className="flex items-center justify-between rounded-lg bg-rose-50/70 px-3 py-2.5 dark:bg-rose-950/25">
               <span className="text-xs font-medium text-rose-800 dark:text-rose-300">
-                To Repay (Borrowed)
+                {t.borrowed}
               </span>
               <span className="text-sm font-bold tabular-nums text-rose-700 dark:text-rose-400">
                 {fmt(netWorth.borrowedOutstandingMinor)}

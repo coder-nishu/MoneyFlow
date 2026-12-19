@@ -16,6 +16,7 @@ import {
   CardContent,
   ConfirmDialog,
   EmptyState,
+  HelpTip,
   Input,
   Label,
   Modal,
@@ -29,6 +30,7 @@ import type { AccountType, FinancialAccount } from '../types/domain'
 export function AccountsPage() {
   const {
     dataset,
+    t,
     todayKey,
     accountBalances,
     upsertAccount,
@@ -142,9 +144,9 @@ export function AccountsPage() {
     <div className="animate-fade-in space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Accounts & Wallets</h1>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t.accounts.title}</h1>
           <p className="text-xs text-slate-500">
-            Balances are derived strictly from opening balances + balanced double-entry ledger entries.
+            Balances automatically update from your saved transactions.
           </p>
         </div>
         <div className="flex gap-2">
@@ -157,7 +159,7 @@ export function AccountsPage() {
                 setTransferOpen(true)
               }}
             >
-              <ArrowLeftRight className="h-4 w-4" /> Transfer
+              <ArrowLeftRight className="h-4 w-4" /> {t.accounts.moveMoney}
             </Button>
           )}
           <Button onClick={openCreate}>
@@ -205,7 +207,7 @@ export function AccountsPage() {
                       </div>
                     </div>
                     <Badge variant={meta.isLiability ? 'warning' : 'neutral'}>
-                      {meta.isLiability ? 'Liability' : 'Asset'}
+                      {meta.isLiability ? t.accounts.youOwe : t.accounts.yourMoney}
                     </Badge>
                   </div>
 
@@ -217,8 +219,9 @@ export function AccountsPage() {
                       Limit: {fmt(acc.creditLimitMinor)}
                     </p>
                   ) : (
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Opening: {fmt(acc.openingBalanceMinor)}
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
+                      {t.accounts.startingBalance}: {fmt(acc.openingBalanceMinor)}
+                      <HelpTip text={t.help.startingBalance} />
                     </p>
                   )}
 
@@ -231,7 +234,8 @@ export function AccountsPage() {
                         setReconcileAmount(minorToInputString(bal))
                       }}
                     >
-                      <Scale className="h-3.5 w-3.5" /> Reconcile
+                      <Scale className="h-3.5 w-3.5" /> {t.accounts.fixBalance}
+                      <HelpTip text={t.help.fixBalance} />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => openEdit(acc)}>
                       <Pencil className="h-3.5 w-3.5" /> Edit
@@ -310,7 +314,10 @@ export function AccountsPage() {
               </Select>
             </div>
             <div>
-              <Label htmlFor="acc-opening">Opening Balance</Label>
+              <Label htmlFor="acc-opening" className="flex items-center gap-1">
+                {t.accounts.startingBalance}
+                <HelpTip text={t.help.startingBalance} />
+              </Label>
               <Input
                 id="acc-opening"
                 inputMode="decimal"
@@ -358,8 +365,8 @@ export function AccountsPage() {
       <Modal
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
-        title="Internal Transfer"
-        description="Transfers do NOT count as income or expense. Transfer fees are recorded separately."
+        title={t.accounts.moveMoney}
+        description={t.help.moveMoney}
       >
         <form onSubmit={handleTransfer} className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">

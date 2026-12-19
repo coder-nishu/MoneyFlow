@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  HelpTip,
   Input,
   Label,
   Modal,
@@ -29,6 +30,7 @@ import type { Loan, LoanDirection } from '../types/domain'
 export function LoansPage() {
   const {
     dataset,
+    t,
     todayKey,
     netWorth,
     upsertContact,
@@ -164,14 +166,12 @@ export function LoansPage() {
     <div className="animate-fade-in space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">People & Loans</h1>
-          <p className="text-xs text-slate-500">
-            Principal is never misclassified as income/expense. Interest, fees, and write-offs are tracked separately.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t.loans.title}</h1>
+          <p className="text-xs text-slate-500">{t.loans.subtitle}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setContactModalOpen(true)}>
-            <UserPlus className="h-3.5 w-3.5" /> Add Contact
+            <UserPlus className="h-3.5 w-3.5" /> {t.loans.addContact}
           </Button>
           <Button
             size="sm"
@@ -181,7 +181,7 @@ export function LoansPage() {
               setLoanModalOpen(true)
             }}
           >
-            <Plus className="h-3.5 w-3.5" /> Add Loan
+            <Plus className="h-3.5 w-3.5" /> {t.loans.addLoan}
           </Button>
         </div>
       </div>
@@ -190,7 +190,10 @@ export function LoansPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
           <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-slate-500">To Receive (Money Lent)</p>
+            <p className="flex items-center gap-1 text-xs text-slate-500">
+              {t.loans.toReceive}
+              <HelpTip text={t.help.netLoan} />
+            </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
               {fmt(netWorth.lentOutstandingMinor)}
             </p>
@@ -198,7 +201,9 @@ export function LoansPage() {
         </Card>
         <Card>
           <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-slate-500">To Repay (Money Borrowed)</p>
+            <p className="flex items-center gap-1 text-xs text-slate-500">
+              {t.loans.toRepay}
+            </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
               {fmt(netWorth.borrowedOutstandingMinor)}
             </p>
@@ -206,7 +211,10 @@ export function LoansPage() {
         </Card>
         <Card>
           <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-slate-500">Net Loan Position</p>
+            <p className="flex items-center gap-1 text-xs text-slate-500">
+              {t.loans.netPosition}
+              <HelpTip text={t.help.netLoan} />
+            </p>
             <p className="mt-1 text-2xl font-bold tabular-nums">
               {fmt(netWorth.lentOutstandingMinor - netWorth.borrowedOutstandingMinor)}
             </p>
@@ -216,18 +224,24 @@ export function LoansPage() {
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-1.5">
-        {(['all', 'lent', 'borrowed', 'contacts'] as const).map((t) => (
+        {(['all', 'lent', 'borrowed', 'contacts'] as const).map((tabKey) => (
           <button
-            key={t}
+            key={tabKey}
             type="button"
-            onClick={() => setTab(t)}
-            className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
-              tab === t
+            onClick={() => setTab(tabKey)}
+            className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              tab === tabKey
                 ? 'bg-teal-700 text-white dark:bg-teal-600'
                 : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:ring-slate-800'
             }`}
           >
-            {t === 'lent' ? 'Money I Lent' : t === 'borrowed' ? 'Money I Borrowed' : t}
+            {tabKey === 'lent'
+              ? t.loans.lent
+              : tabKey === 'borrowed'
+                ? t.loans.borrowed
+                : tabKey === 'contacts'
+                  ? t.loans.contacts
+                  : t.loans.all}
           </button>
         ))}
       </div>
@@ -355,7 +369,7 @@ export function LoansPage() {
                             setRepayDate(todayKey)
                           }}
                         >
-                          Record Repayment
+                          {t.loans.recordRepay}
                         </Button>
                         <Button
                           variant="outline"
@@ -365,7 +379,8 @@ export function LoansPage() {
                             setWriteOffAmount(String(bal.outstandingMinor / 100))
                           }}
                         >
-                          Write Off
+                          {t.loans.forgiveRest}
+                          <HelpTip text={t.help.forgiveLoan} />
                         </Button>
                       </>
                     )}
@@ -419,20 +434,20 @@ export function LoansPage() {
       </Modal>
 
       {/* Add Loan Modal */}
-      <Modal open={loanModalOpen} onClose={() => setLoanModalOpen(false)} title="Record Loan">
+      <Modal open={loanModalOpen} onClose={() => setLoanModalOpen(false)} title={t.loans.addLoan}>
         <form onSubmit={handleSaveLoan} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Direction</Label>
+              <Label>{t.loans.direction}</Label>
               <Select value={direction} onChange={(e) => setDirection(e.target.value as LoanDirection)}>
-                <option value="lent">Money I Lent (Receivable)</option>
-                <option value="borrowed">Money I Borrowed (Payable)</option>
+                <option value="lent">{t.loans.gaveOption}</option>
+                <option value="borrowed">{t.loans.tookOption}</option>
               </Select>
             </div>
             <div>
-              <Label>Contact</Label>
+              <Label>{t.loans.person}</Label>
               <Select value={contactId} onChange={(e) => setContactId(e.target.value)} required>
-                <option value="">Select contact...</option>
+                <option value="">Select...</option>
                 {dataset.contacts.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -440,20 +455,26 @@ export function LoansPage() {
             </div>
           </div>
           <div>
-            <Label>Title / Purpose</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Medical help, Bike repair" required />
+            <Label>{t.loans.purpose}</Label>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Paid for my lunch, bike repair" required />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <Label>Principal</Label>
+              <Label className="flex items-center gap-1">
+                {t.loans.amount}
+                <HelpTip text={t.help.loanAmount} />
+              </Label>
               <Input inputMode="decimal" value={principal} onChange={(e) => setPrincipal(e.target.value)} required />
             </div>
             <div>
-              <Label>Interest % (opt)</Label>
+              <Label className="flex items-center gap-1">
+                {t.loans.interestPct}
+                <HelpTip text={t.help.interest} />
+              </Label>
               <Input inputMode="decimal" placeholder="0" value={interestPct} onChange={(e) => setInterestPct(e.target.value)} />
             </div>
             <div>
-              <Label>Installments</Label>
+              <Label>{t.loans.installments}</Label>
               <Input type="number" min={1} placeholder="opt" value={installments} onChange={(e) => setInstallments(e.target.value)} />
             </div>
           </div>
@@ -468,7 +489,7 @@ export function LoansPage() {
             </div>
           </div>
           <div>
-            <Label>Account</Label>
+            <Label>{t.loans.wallet}</Label>
             <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
@@ -479,7 +500,8 @@ export function LoansPage() {
               checked={recordInAccount}
               onChange={(e) => setRecordInAccount(e.target.checked)}
             />
-            Update account balance via balanced ledger entry
+            <span>{t.loans.updateWallet}</span>
+            <HelpTip text={t.help.updateWallet} />
           </label>
           <div>
             <Label>Notes</Label>
@@ -496,20 +518,29 @@ export function LoansPage() {
       <Modal
         open={Boolean(repayLoan)}
         onClose={() => setRepayLoan(null)}
-        title={`Repayment: ${repayLoan?.title ?? ''}`}
+        title={`${t.loans.recordRepay}: ${repayLoan?.title ?? ''}`}
       >
         <form onSubmit={handleRepay} className="space-y-3">
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <Label>Principal</Label>
+              <Label className="flex items-center gap-1">
+                {t.loans.amount}
+                <HelpTip text={t.help.loanAmount} />
+              </Label>
               <Input inputMode="decimal" value={repayPrincipal} onChange={(e) => setRepayPrincipal(e.target.value)} required />
             </div>
             <div>
-              <Label>Interest</Label>
+              <Label className="flex items-center gap-1">
+                {t.loans.extraInterest}
+                <HelpTip text={t.help.interest} />
+              </Label>
               <Input inputMode="decimal" placeholder="0" value={repayInterest} onChange={(e) => setRepayInterest(e.target.value)} />
             </div>
             <div>
-              <Label>Fee</Label>
+              <Label className="flex items-center gap-1">
+                {t.loans.extraCharge}
+                <HelpTip text={t.help.fee} />
+              </Label>
               <Input inputMode="decimal" placeholder="0" value={repayFee} onChange={(e) => setRepayFee(e.target.value)} />
             </div>
           </div>
