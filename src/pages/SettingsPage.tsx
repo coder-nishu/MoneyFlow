@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { GoogleIcon } from '../components/GoogleIcon'
 import {
   Badge,
   Button,
@@ -36,6 +37,7 @@ export function SettingsPage() {
     mode,
     authUser,
     health,
+    isDemoData,
     updatePreferences,
     upsertCategory,
     deleteCategory,
@@ -151,8 +153,15 @@ export function SettingsPage() {
                   : 'Running in Local IndexedDB Mode. All data is saved locally in your browser. To enable cloud sync & Google Sheets backup, deploy to Vercel and set the variables in .env.example.'}
               </p>
               {health?.authConfigured && (
-                <a href="/api/auth/google">
-                  <Button size="sm">Sign in with Google</Button>
+                <a href="/api/auth/google" className="inline-block">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 border-slate-300 bg-white font-semibold dark:border-slate-700 dark:bg-slate-950"
+                  >
+                    <GoogleIcon className="h-3.5 w-3.5" />
+                    Continue with Google
+                  </Button>
                 </a>
               )}
             </div>
@@ -461,16 +470,19 @@ export function SettingsPage() {
       {/* Demo & Danger Zone */}
       <Card className="border-rose-200 dark:border-rose-900/50">
         <CardHeader>
-          <CardTitle>Workspace Data</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            Workspace Data
+            {isDemoData && <Badge variant="warning">Demo Active</Badge>}
+          </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => void loadSampleData()}>
             <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            Load Sample Demo Data
+            {isDemoData ? 'Reload Sample Demo Data' : 'Load Sample Demo Data'}
           </Button>
           <Button variant="danger" size="sm" onClick={() => setResetConfirmOpen(true)}>
             <Trash2 className="h-3.5 w-3.5" />
-            Clear All Data
+            {isDemoData ? 'Clear Demo & Start Fresh' : 'Clear All Data'}
           </Button>
         </CardContent>
       </Card>

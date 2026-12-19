@@ -92,6 +92,7 @@ interface MoneyFlowContextValue {
   forecast: ForecastSummary
   insights: FinancialInsight[]
   unreadNotificationCount: number
+  isDemoData: boolean
   quickEntryOpen: boolean
   setQuickEntryOpen: (open: boolean) => void
   // Actions
@@ -233,6 +234,39 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
       const srvHealth = await checkServerHealth()
       if (!active) return
       setHealth(srvHealth)
+
+      // Surface any Google OAuth callback errors cleanly to the user
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search)
+        const authErr = params.get('auth_error')
+        const sheetsOk = params.get('sheets')
+        if (authErr) {
+          const messages: Record<string, string> = {
+            invalid_state: 'Sign-in session expired. Please try again.',
+            token_exchange_failed: 'Google token exchange failed. Check Client Secret & Redirect URI.',
+            profile_fetch_failed: 'Could not read your Google profile.',
+            missing_email: 'Google did not share an email address.',
+            oauth_error: 'Sign-in failed. Please verify your OAuth & database setup.',
+          }
+          toast.error(messages[authErr] ?? `Sign-in failed (${authErr})`)
+          params.delete('auth_error')
+          const nextSearch = params.toString()
+          window.history.replaceState(
+            {},
+            '',
+            `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`,
+          )
+        } else if (sheetsOk === 'connected') {
+          toast.success('Google Sheets connected! You can now run backups.')
+          params.delete('sheets')
+          const nextSearch = params.toString()
+          window.history.replaceState(
+            {},
+            '',
+            `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`,
+          )
+        }
+      }
 
       let signedIn: AuthUser | null = null
       if (srvHealth?.mode === 'cloud') {
@@ -413,6 +447,12 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
   const unreadNotificationCount = useMemo(
     () => dataset.notifications.filter((n) => !n.read).length,
     [dataset.notifications],
+  )
+  const isDemoData = useMemo(
+    () =>
+      dataset.accounts.some((a) => a.id.startsWith('acc_sample_')) ||
+      dataset.transactions.some((tx) => tx.idempotencyKey.startsWith('sample:')),
+    [dataset.accounts, dataset.transactions],
   )
 
   // --- Mutations ---
@@ -1132,6 +1172,7 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
     forecast,
     insights,
     unreadNotificationCount,
+    isDemoData,
     quickEntryOpen,
     setQuickEntryOpen,
     refreshFromStorage,

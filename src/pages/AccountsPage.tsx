@@ -35,6 +35,7 @@ export function AccountsPage() {
     deleteAccount,
     reconcileAccount,
     createTransaction,
+    loadSampleData,
   } = useMoneyFlow()
 
   const [modalOpen, setModalOpen] = useState(false)
@@ -169,8 +170,15 @@ export function AccountsPage() {
         <EmptyState
           icon={<Wallet className="h-6 w-6" />}
           title="No accounts yet"
-          description="Add your Cash, Bank, bKash, Nagad, Rocket, or Credit Card accounts."
-          action={<Button onClick={openCreate}>Add First Account</Button>}
+          description="Add your Cash, Bank, bKash, Nagad, Rocket, or Credit Card accounts — or explore with realistic demo data."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={openCreate}>Add First Account</Button>
+              <Button variant="outline" onClick={() => void loadSampleData()}>
+                Try Demo Data
+              </Button>
+            </div>
+          }
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

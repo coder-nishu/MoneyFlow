@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   CalendarClock,
   Check,
@@ -9,8 +10,8 @@ import {
   PiggyBank,
   Plus,
   Sparkles,
+  Trash2,
   TrendingUp,
-  Wallet,
   X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -34,10 +35,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  EmptyState,
   Input,
   ProgressBar,
 } from '../components/ui'
+import { WelcomeScreen } from '../components/WelcomeScreen'
 import {
   computeCashFlowSummary,
   computeCategorySpending,
@@ -64,9 +65,11 @@ export function DashboardPage() {
     netWorth,
     forecast,
     insights,
+    isDemoData,
     setQuickEntryOpen,
     confirmOccurrence,
     skipOccurrence,
+    resetAllData,
   } = useMoneyFlow()
 
   const [filter, setFilter] = useState<DateFilter>('month')
@@ -221,29 +224,31 @@ export function DashboardPage() {
   ).length
 
   if (dataset.accounts.length === 0) {
-    return (
-      <div className="space-y-6">
-        <EmptyState
-          icon={<Wallet className="h-6 w-6" />}
-          title="Welcome to MoneyFlow"
-          description="Set up your accounts, salary, and daily office expenses to start tracking your real finances."
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Link to="/onboarding">
-                <Button>Start Onboarding Wizard</Button>
-              </Link>
-              <Link to="/accounts">
-                <Button variant="outline">Create Account Manually</Button>
-              </Link>
-            </div>
-          }
-        />
-      </div>
-    )
+    return <WelcomeScreen />
   }
 
   return (
     <div className="animate-fade-in space-y-6">
+      {/* Demo Data Notice Banner */}
+      {isDemoData && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+            <span>
+              <strong>Demo Mode:</strong> You are exploring with sample data. Clear it anytime to enter your real finances.
+            </span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 border-amber-300 bg-white px-2.5 text-[11px] text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-200"
+            onClick={() => void resetAllData()}
+          >
+            <Trash2 className="h-3 w-3" /> Clear Demo & Start Fresh
+          </Button>
+        </div>
+      )}
+
       {/* Header & Date Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -271,6 +276,78 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {/* Elevated Hero Balance Card */}
+      <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-5 text-white shadow-sm sm:p-6 dark:border-slate-700/80 dark:bg-slate-900">
+        <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-xs font-medium text-slate-400">{t.availableBalance}</p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-3">
+              <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+                {fmt(netWorth.availableLiquidMinor)}
+              </p>
+              <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-slate-200 tabular-nums">
+                Net Worth: {fmt(netWorth.netWorthMinor)}
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-300">
+              <span>
+                Safe today:{' '}
+                <strong className="text-emerald-400 tabular-nums">
+                  {fmt(forecast.safeToSpendTodayMinor)}
+                </strong>
+              </span>
+              <span className="h-3 w-px bg-slate-700" />
+              <span>
+                Next salary in{' '}
+                <strong className="text-white tabular-nums">
+                  {forecast.daysUntilSalary} day{forecast.daysUntilSalary === 1 ? '' : 's'}
+                </strong>{' '}
+                ({formatShortDate(forecast.nextSalaryDate)})
+              </span>
+            </div>
+            {/* Payday cycle progress bar */}
+            <div className="mt-3 max-w-sm">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-teal-400 transition-all duration-300"
+                  style={{
+                    width: `${Math.max(5, Math.min(100, Math.round(((30 - forecast.daysUntilSalary) / 30) * 100)))}%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              className="bg-teal-500 text-slate-950 hover:bg-teal-400"
+              onClick={() => setQuickEntryOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5" /> Quick Add
+            </Button>
+            <Link to="/accounts">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700 hover:text-white"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" /> Transfer
+              </Button>
+            </Link>
+            <Link to="/forecast">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700 hover:text-white"
+              >
+                <TrendingUp className="h-3.5 w-3.5" /> Forecast
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+
       {filter === 'custom' && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
           <Input type="date" className="w-40" value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
@@ -279,19 +356,42 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* Pending Confirmation Banner */}
-      {pendingOccs.length > 0 && (
+      {/* Action Queue (only shown when attention is needed) */}
+      {(pendingOccs.length > 0 || overdueLoansCount > 0 || forecast.shortageDate) && (
         <Card className="border-amber-200 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/20">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
               <CalendarClock className="h-4 w-4" />
-              {pendingOccs.length} Pending Recurring Item{pendingOccs.length > 1 ? 's' : ''} to Confirm
+              Needs Your Attention
             </CardTitle>
-            <Link to="/recurring" className="text-xs font-medium text-amber-800 hover:underline dark:text-amber-300">
-              Manage all
-            </Link>
+            {pendingOccs.length > 0 && (
+              <Link to="/recurring" className="text-xs font-medium text-amber-800 hover:underline dark:text-amber-300">
+                Manage recurring
+              </Link>
+            )}
           </CardHeader>
           <CardContent className="space-y-2">
+            {forecast.shortageDate && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Projected balance may go negative on {forecast.shortageDate}.
+                </span>
+                <Link to="/forecast" className="font-semibold underline">
+                  Inspect Forecast
+                </Link>
+              </div>
+            )}
+            {overdueLoansCount > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs shadow-2xs dark:bg-slate-900">
+                <span className="font-medium text-amber-800 dark:text-amber-300">
+                  {overdueLoansCount} overdue loan{overdueLoansCount > 1 ? 's' : ''} past due date
+                </span>
+                <Link to="/loans" className="font-semibold text-teal-700 hover:underline dark:text-teal-400">
+                  Review Loans
+                </Link>
+              </div>
+            )}
             {pendingOccs.map((occ) => {
               const rule = ruleMap.get(occ.ruleId)
               if (!rule) return null
@@ -327,36 +427,6 @@ export function DashboardPage() {
         <Card>
           <CardContent className="pt-5">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>{t.availableBalance}</span>
-              <Wallet className="h-4 w-4 text-teal-600" />
-            </div>
-            <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums">
-              {fmt(netWorth.availableLiquidMinor)}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-500">
-              Net Worth: <strong className="tabular-nums text-slate-700 dark:text-slate-300">{fmt(netWorth.netWorthMinor)}</strong>
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-5">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>{t.safeToSpend}</span>
-              <Sparkles className="h-4 w-4 text-emerald-600" />
-            </div>
-            <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
-              {fmt(forecast.safeToSpendTodayMinor)}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-500">
-              {forecast.daysUntilSalary} day{forecast.daysUntilSalary === 1 ? '' : 's'} until salary ({formatShortDate(forecast.nextSalaryDate)})
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-5">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
               <span className="capitalize">{filter} {t.income}</span>
               <ArrowDownLeft className="h-4 w-4 text-emerald-600" />
             </div>
@@ -364,7 +434,7 @@ export function DashboardPage() {
               {fmt(cashFlow.incomeMinor)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
-              Today: <span className="tabular-nums">{fmt(todayFlow.incomeMinor)}</span> · Rate: {cashFlow.savingsRatePct}%
+              Today: <span className="tabular-nums">{fmt(todayFlow.incomeMinor)}</span> · Savings rate: {cashFlow.savingsRatePct}%
             </p>
           </CardContent>
         </Card>
@@ -386,21 +456,40 @@ export function DashboardPage() {
             </p>
           </CardContent>
         </Card>
-      </div>
 
-      {/* Secondary Metrics Row */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
-          <CardContent className="pt-4 pb-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500">{t.projectedMonthEnd}</span>
-              <TrendingUp className="h-4 w-4 text-sky-600" />
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span className="capitalize">{filter} Net Cash Flow</span>
+              <TrendingUp className="h-4 w-4 text-teal-600" />
             </div>
-            <p className={`mt-1 text-lg font-bold tabular-nums ${forecast.projectedMonthEndBalanceMinor < 0 ? 'text-rose-600' : ''}`}>
-              {fmt(forecast.projectedMonthEndBalanceMinor)}
+            <p className={`mt-1.5 text-2xl font-bold tracking-tight tabular-nums ${cashFlow.netMinor < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-teal-700 dark:text-teal-400'}`}>
+              {fmt(cashFlow.netMinor, { signed: true })}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Transfers excluded: <span className="tabular-nums">{fmt(cashFlow.transferVolumeMinor)}</span>
             </p>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>{t.projectedMonthEnd}</span>
+              <Sparkles className="h-4 w-4 text-sky-600" />
+            </div>
+            <p className={`mt-1.5 text-2xl font-bold tracking-tight tabular-nums ${forecast.projectedMonthEndBalanceMinor < 0 ? 'text-rose-600' : ''}`}>
+              {fmt(forecast.projectedMonthEndBalanceMinor)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Based on recurring &amp; due loans
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Secondary Metrics Row */}
+      <div className="grid gap-3 sm:grid-cols-3">
 
         <Link to="/loans" className="block">
           <Card className="transition hover:border-teal-300 dark:hover:border-teal-800">

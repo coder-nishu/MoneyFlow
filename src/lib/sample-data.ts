@@ -1,5 +1,6 @@
 import type {
   Budget,
+  CalendarException,
   Contact,
   FinancialAccount,
   GoalAllocation,
@@ -16,8 +17,9 @@ import { runRecurrenceCatchUp } from './recurrence'
 import { addDaysToKey, generateId, getDateKeyInTimezone } from './utils'
 
 /**
- * Generates a clearly-labeled sample dataset ONLY when the user explicitly clicks
- * "Explore with Sample Data" inside Onboarding or Settings. Never auto-loaded as real data.
+ * Generates a realistic, clearly-labeled Bangladesh demo dataset ONLY when the user
+ * explicitly clicks "Explore with Sample Data" / "Try Demo Workspace".
+ * Never auto-loaded as real financial data.
  */
 export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
   const today = getDateKeyInTimezone(new Date(), 'Asia/Dhaka')
@@ -30,7 +32,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       name: 'BRAC Bank',
       type: 'bank',
       currency: 'BDT',
-      openingBalanceMinor: 1_850_000, // ৳18,500
+      openingBalanceMinor: 1_850_000,
       institution: 'BRAC Bank',
       lastFour: '4821',
       color: '#0284c7',
@@ -45,7 +47,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       name: 'Cash Wallet',
       type: 'cash',
       currency: 'BDT',
-      openingBalanceMinor: 250_000, // ৳2,500
+      openingBalanceMinor: 250_000,
       color: '#16a34a',
       includeInNetWorth: true,
       archived: false,
@@ -58,8 +60,21 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       name: 'bKash',
       type: 'bkash',
       currency: 'BDT',
-      openingBalanceMinor: 640_000, // ৳6,400
+      openingBalanceMinor: 640_000,
       color: '#e11d48',
+      includeInNetWorth: true,
+      archived: false,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'acc_sample_nagad',
+      userId,
+      name: 'Nagad',
+      type: 'nagad',
+      currency: 'BDT',
+      openingBalanceMinor: 320_000,
+      color: '#ea580c',
       includeInNetWorth: true,
       archived: false,
       createdAt: now,
@@ -71,7 +86,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       name: 'Emergency DPS',
       type: 'savings',
       currency: 'BDT',
-      openingBalanceMinor: 7_500_000, // ৳75,000
+      openingBalanceMinor: 7_500_000,
       institution: 'City Bank',
       color: '#059669',
       includeInNetWorth: true,
@@ -85,7 +100,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       name: 'Visa Credit Card',
       type: 'credit_card',
       currency: 'BDT',
-      openingBalanceMinor: -420_000, // -৳4,200 owed
+      openingBalanceMinor: -420_000,
       creditLimitMinor: 10_000_000,
       lastFour: '9012',
       color: '#be123c',
@@ -100,21 +115,41 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
 
   const monthStart = `${today.slice(0, 7)}-01`
   const transactions: Transaction[] = [
+    // Current month
     {
       id: generateId('tx'),
       userId,
       idempotencyKey: 'sample:salary-cur',
       type: 'income',
-      amountMinor: 5_500_000, // ৳55,000
+      amountMinor: 5_500_000,
       feeMinor: 0,
       interestMinor: 0,
       accountId: 'acc_sample_bank',
       categoryId: 'cat_salary',
       occurredAt: `${monthStart}T09:00:00.000Z`,
       dateKey: monthStart,
-      payee: 'Employer Payroll (Sample)',
-      notes: 'Monthly salary (demo data)',
+      payee: 'Employer Payroll (Demo)',
+      notes: 'Monthly salary',
       tags: ['salary', 'sample'],
+      isOfficeExpense: false,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: generateId('tx'),
+      userId,
+      idempotencyKey: 'sample:freelance-cur',
+      type: 'income',
+      amountMinor: 800_000,
+      feeMinor: 0,
+      interestMinor: 0,
+      accountId: 'acc_sample_nagad',
+      categoryId: 'cat_freelance',
+      occurredAt: `${addDaysToKey(today, -6)}T15:00:00.000Z`,
+      dateKey: addDaysToKey(today, -6),
+      payee: 'UI Design Side Project',
+      notes: 'Freelance milestone',
+      tags: ['freelance', 'sample'],
       isOfficeExpense: false,
       createdAt: now,
       updatedAt: now,
@@ -124,7 +159,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       idempotencyKey: 'sample:rent-cur',
       type: 'expense',
-      amountMinor: 1_500_000, // ৳15,000
+      amountMinor: 1_500_000,
       feeMinor: 0,
       interestMinor: 0,
       accountId: 'acc_sample_bank',
@@ -143,7 +178,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       idempotencyKey: 'sample:groceries-1',
       type: 'expense',
-      amountMinor: 320_000, // ৳3,200
+      amountMinor: 320_000,
       feeMinor: 0,
       interestMinor: 0,
       accountId: 'acc_sample_bkash',
@@ -160,9 +195,28 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
     {
       id: generateId('tx'),
       userId,
+      idempotencyKey: 'sample:utilities-desco',
+      type: 'expense',
+      amountMinor: 210_000,
+      feeMinor: 0,
+      interestMinor: 0,
+      accountId: 'acc_sample_bkash',
+      categoryId: 'cat_utilities',
+      occurredAt: `${addDaysToKey(today, -4)}T11:30:00.000Z`,
+      dateKey: addDaysToKey(today, -4),
+      payee: 'DESCO Electricity',
+      notes: 'Monthly electricity bill',
+      tags: ['bill', 'sample'],
+      isOfficeExpense: false,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: generateId('tx'),
+      userId,
       idempotencyKey: 'sample:transfer-bkash',
       type: 'transfer',
-      amountMinor: 500_000, // ৳5,000
+      amountMinor: 500_000,
       feeMinor: 0,
       interestMinor: 0,
       accountId: 'acc_sample_bank',
@@ -171,7 +225,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       occurredAt: `${addDaysToKey(today, -5)}T12:00:00.000Z`,
       dateKey: addDaysToKey(today, -5),
       payee: 'Add Money to bKash',
-      notes: 'Internal transfer',
+      notes: 'Internal transfer (excluded from income/expense)',
       tags: ['sample'],
       isOfficeExpense: false,
       createdAt: now,
@@ -182,7 +236,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       idempotencyKey: 'sample:internet',
       type: 'expense',
-      amountMinor: 120_000, // ৳1,200
+      amountMinor: 120_000,
       feeMinor: 0,
       interestMinor: 0,
       accountId: 'acc_sample_bkash',
@@ -201,7 +255,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       idempotencyKey: 'sample:dinner',
       type: 'expense',
-      amountMinor: 85_000, // ৳850
+      amountMinor: 85_000,
       feeMinor: 0,
       interestMinor: 0,
       accountId: 'acc_sample_credit',
@@ -216,6 +270,108 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       updatedAt: now,
     },
   ]
+
+  // Add 3 prior months of realistic summary entries so 6-month charts & MoM insights shine!
+  const priorMonths = [
+    { offsetDays: -32, sal: 5_500_000, rent: 1_500_000, food: 480_000, groc: 620_000, util: 190_000 },
+    { offsetDays: -62, sal: 5_200_000, rent: 1_500_000, food: 410_000, groc: 580_000, util: 205_000 },
+    { offsetDays: -92, sal: 5_200_000, rent: 1_500_000, food: 450_000, groc: 550_000, util: 180_000 },
+  ]
+  for (const pm of priorMonths) {
+    const dk = addDaysToKey(today, pm.offsetDays)
+    transactions.push(
+      {
+        id: generateId('tx'),
+        userId,
+        idempotencyKey: `sample:hist-sal-${pm.offsetDays}`,
+        type: 'income',
+        amountMinor: pm.sal,
+        feeMinor: 0,
+        interestMinor: 0,
+        accountId: 'acc_sample_bank',
+        categoryId: 'cat_salary',
+        occurredAt: `${dk}T09:00:00.000Z`,
+        dateKey: dk,
+        payee: 'Employer Payroll (Demo)',
+        tags: ['salary', 'sample'],
+        isOfficeExpense: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: generateId('tx'),
+        userId,
+        idempotencyKey: `sample:hist-rent-${pm.offsetDays}`,
+        type: 'expense',
+        amountMinor: pm.rent,
+        feeMinor: 0,
+        interestMinor: 0,
+        accountId: 'acc_sample_bank',
+        categoryId: 'cat_rent',
+        occurredAt: `${dk}T10:00:00.000Z`,
+        dateKey: dk,
+        payee: 'House Rent',
+        tags: ['rent', 'sample'],
+        isOfficeExpense: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: generateId('tx'),
+        userId,
+        idempotencyKey: `sample:hist-food-${pm.offsetDays}`,
+        type: 'expense',
+        amountMinor: pm.food,
+        feeMinor: 0,
+        interestMinor: 0,
+        accountId: 'acc_sample_bkash',
+        categoryId: 'cat_food',
+        occurredAt: `${dk}T14:00:00.000Z`,
+        dateKey: dk,
+        payee: 'Dining & Food',
+        tags: ['food', 'sample'],
+        isOfficeExpense: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: generateId('tx'),
+        userId,
+        idempotencyKey: `sample:hist-groc-${pm.offsetDays}`,
+        type: 'expense',
+        amountMinor: pm.groc,
+        feeMinor: 0,
+        interestMinor: 0,
+        accountId: 'acc_sample_cash',
+        categoryId: 'cat_groceries',
+        occurredAt: `${dk}T18:00:00.000Z`,
+        dateKey: dk,
+        payee: 'Monthly Bazar',
+        tags: ['groceries', 'sample'],
+        isOfficeExpense: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: generateId('tx'),
+        userId,
+        idempotencyKey: `sample:hist-util-${pm.offsetDays}`,
+        type: 'expense',
+        amountMinor: pm.util,
+        feeMinor: 0,
+        interestMinor: 0,
+        accountId: 'acc_sample_nagad',
+        categoryId: 'cat_utilities',
+        occurredAt: `${dk}T11:00:00.000Z`,
+        dateKey: dk,
+        payee: 'Bills & Utilities',
+        tags: ['bill', 'sample'],
+        isOfficeExpense: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+    )
+  }
 
   const ledgerEntries = transactions.flatMap((t) => buildLedgerEntriesForTransaction(t))
 
@@ -244,7 +400,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       title: 'Office Commute',
       type: 'expense',
-      amountMinor: 12_000, // ৳120/day
+      amountMinor: 12_000,
       accountId: 'acc_sample_cash',
       categoryId: 'cat_office_transport',
       frequency: 'working_days',
@@ -263,7 +419,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       title: 'Office Lunch',
       type: 'expense',
-      amountMinor: 18_000, // ৳180/day
+      amountMinor: 18_000,
       accountId: 'acc_sample_bkash',
       categoryId: 'cat_office_food',
       frequency: 'working_days',
@@ -298,11 +454,22 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
     },
   ]
 
+  const calendarExceptions: CalendarException[] = [
+    {
+      id: 'exc_sample_holiday',
+      userId,
+      exceptionDate: `${today.slice(0, 4)}-12-16`,
+      kind: 'holiday',
+      reason: 'Victory Day (Sample Holiday)',
+      createdAt: now,
+    },
+  ]
+
   const catchUp = runRecurrenceCatchUp({
     rules: recurringRules,
     existingOccurrences: [],
     existingTransactions: transactions,
-    exceptions: [],
+    exceptions: calendarExceptions,
     workingDays: [1, 2, 3, 4, 5],
     throughDateKey: today,
   })
@@ -318,8 +485,8 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       contactId: 'cnt_sample_1',
       direction: 'lent',
-      title: 'Emergency help (Sample)',
-      principalMinor: 500_000, // ৳5,000
+      title: 'Emergency help (Demo)',
+      principalMinor: 500_000,
       interestRatePct: 0,
       accountId: 'acc_sample_bkash',
       startDate: addDaysToKey(today, -20),
@@ -335,8 +502,8 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       contactId: 'cnt_sample_2',
       direction: 'borrowed',
-      title: 'Laptop accessory (Sample)',
-      principalMinor: 300_000, // ৳3,000
+      title: 'Laptop accessory (Demo)',
+      principalMinor: 300_000,
       interestRatePct: 0,
       accountId: 'acc_sample_bank',
       startDate: addDaysToKey(today, -12),
@@ -354,7 +521,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       id: 'rep_sample_1',
       userId,
       loanId: 'loan_sample_1',
-      principalMinor: 200_000, // ৳2,000 repaid
+      principalMinor: 200_000,
       interestMinor: 0,
       feeMinor: 0,
       accountId: 'acc_sample_bkash',
@@ -366,8 +533,8 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
 
   const budgets: Budget[] = [
     { id: 'bgt_sample_overall', userId, name: 'Overall Monthly Budget', categoryId: null, period: 'monthly', amountMinor: 4_000_000, rollover: false, alertThresholdPct: 80, active: true, createdAt: now, updatedAt: now },
-    { id: 'bgt_sample_food', userId, name: 'Food & Office Food', categoryId: 'cat_food', period: 'monthly', amountMinor: 600_000, rollover: true, alertThresholdPct: 80, active: true, createdAt: now, updatedAt: now },
-    { id: 'bgt_sample_transport', userId, name: 'Commute Budget', categoryId: 'cat_office_transport', period: 'monthly', amountMinor: 300_000, rollover: false, alertThresholdPct: 80, active: true, createdAt: now, updatedAt: now },
+    { id: 'bgt_sample_food', userId, name: 'Food & Dining', categoryId: 'cat_food', period: 'monthly', amountMinor: 600_000, rollover: true, alertThresholdPct: 80, active: true, createdAt: now, updatedAt: now },
+    { id: 'bgt_sample_transport', userId, name: 'Office Commute', categoryId: 'cat_office_transport', period: 'monthly', amountMinor: 300_000, rollover: false, alertThresholdPct: 80, active: true, createdAt: now, updatedAt: now },
     { id: 'bgt_sample_groceries', userId, name: 'Groceries', categoryId: 'cat_groceries', period: 'monthly', amountMinor: 800_000, rollover: false, alertThresholdPct: 80, active: true, createdAt: now, updatedAt: now },
   ]
 
@@ -377,7 +544,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       name: 'Emergency Fund',
       category: 'emergency',
-      targetMinor: 20_000_000, // ৳2,00,000
+      targetMinor: 20_000_000,
       targetDate: addDaysToKey(today, 240),
       priority: 'high',
       monthlyAllocationMinor: 800_000,
@@ -392,7 +559,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
       userId,
       name: 'Cox’s Bazar Trip',
       category: 'travel',
-      targetMinor: 3_000_000, // ৳30,000
+      targetMinor: 3_000_000,
       targetDate: addDaysToKey(today, 120),
       priority: 'medium',
       monthlyAllocationMinor: 300_000,
@@ -423,7 +590,7 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
     ledgerEntries: [...ledgerEntries, ...catchUp.newLedgerEntries],
     recurringRules,
     recurringOccurrences: catchUp.newOccurrences,
-    calendarExceptions: [],
+    calendarExceptions,
     contacts,
     loans,
     loanRepayments,
@@ -435,8 +602,8 @@ export function buildSampleDataset(userId = LOCAL_USER_ID): MoneyFlowDataset {
         id: generateId('notif'),
         userId,
         kind: 'info',
-        title: 'Sample dataset loaded',
-        message: 'These are demo records so you can explore MoneyFlow. Reset anytime in Settings.',
+        title: 'Demo workspace active',
+        message: 'Sample Bangladesh data loaded so you can explore every chart & module. Clear it anytime.',
         severity: 'info',
         read: false,
         createdAt: now,
