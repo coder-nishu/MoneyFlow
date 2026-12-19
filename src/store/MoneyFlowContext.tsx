@@ -593,10 +593,16 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         return null
       }
 
-      await db.transaction('rw', [db.transactions, db.ledgerEntries], async () => {
-        await db.transactions.put(tx)
-        await db.ledgerEntries.bulkPut(entries)
-      })
+      try {
+        await db.transaction('rw', [db.transactions, db.ledgerEntries], async () => {
+          await db.transactions.put(tx)
+          await db.ledgerEntries.bulkPut(entries)
+        })
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Database error while saving transaction'
+        toast.error(msg)
+        return null
+      }
 
       setDataset((d) => ({
         ...d,
@@ -676,11 +682,17 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         toast.error('Ledger imbalance detected')
         return
       }
-      await db.transaction('rw', [db.transactions, db.ledgerEntries], async () => {
-        await db.ledgerEntries.where('transactionId').equals(tx.id).delete()
-        await db.transactions.put(updated)
-        await db.ledgerEntries.bulkPut(newEntries)
-      })
+      try {
+        await db.transaction('rw', [db.transactions, db.ledgerEntries], async () => {
+          await db.ledgerEntries.where('transactionId').equals(tx.id).delete()
+          await db.transactions.put(updated)
+          await db.ledgerEntries.bulkPut(newEntries)
+        })
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Database error while updating transaction'
+        toast.error(msg)
+        return
+      }
       setDataset((d) => ({
         ...d,
         transactions: d.transactions.map((x) => (x.id === updated.id ? updated : x)),
@@ -690,6 +702,9 @@ export function MoneyFlowProvider({ children }: { children: ReactNode }) {
         ],
       }))
       await queueIfCloud('transactions', 'upsert', updated.id, updated as unknown as Record<string, unknown>)
+      for (const e of newEntries) {
+        await queueIfCloud('ledgerEntries', 'upsert', e.id, e as unknown as Record<string, unknown>)
+      }
     },
     [queueIfCloud],
   )

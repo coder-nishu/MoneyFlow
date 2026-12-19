@@ -1,5 +1,6 @@
-import { Plus, Sparkles, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Plus, Sparkles, Trash2, Wallet } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { formatMoney, minorToInputString, parseAmountToMinor } from '../lib/money'
 import { parseNaturalEntry } from '../lib/nlp'
@@ -28,7 +29,7 @@ export function QuickEntryModal({
   onClose: () => void
   editingTx?: Transaction | null
 }) {
-  const { dataset, todayKey, createTransaction, updateTransaction } = useMoneyFlow()
+  const { dataset, todayKey, createTransaction, updateTransaction, upsertAccount } = useMoneyFlow()
   const activeAccounts = useMemo(
     () => dataset.accounts.filter((a) => !a.archived),
     [dataset.accounts],
@@ -55,9 +56,25 @@ export function QuickEntryModal({
   const [isOfficeExpense, setIsOfficeExpense] = useState(false)
   const [useSplits, setUseSplits] = useState(false)
   const [splits, setSplits] = useState<Array<{ categoryId: string; amount: string }>>([])
+  const [saving, setSaving] = useState(false)
+  const [creatingAcc, setCreatingAcc] = useState(false)
+  const [formError, setFormError] = useState('')
+
+  // Track modal open transitions so background updates never wipe user input
+  const prevOpenRef = useRef(false)
+  const prevEditIdRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!open) return
+    const editId = editingTx?.id ?? null
+    const justOpened = open && !prevOpenRef.current
+    const editChanged = open && editId !== prevEditIdRef.current
+
+    prevOpenRef.current = open
+    prevEditIdRef.current = editId
+
+    if (!justOpened && !editChanged) return
+
+    setFormError('')
     if (editingTx) {
       setMode('form')
       setType(editingTx.type)
@@ -106,6 +123,16 @@ export function QuickEntryModal({
     }
   }, [open, editingTx, activeAccounts, todayKey])
 
+  // Ensure accountId stays valid if user creates an account while modal is open
+  useEffect(() => {
+    if (open && !accountId && activeAccounts.length > 0) {
+      setAccountId(activeAccounts[0].id)
+    }
+    if (open && !toAccountId && activeAccounts.length > 1) {
+      setToAccountId(activeAccounts[1].id)
+    }
+  }, [open, accountId, toAccountId, activeAccounts])
+
   const parsed = useMemo(() => {
     if (!nlText.trim()) return null
     return parseNaturalEntry(nlText, activeAccounts, activeCategories)
@@ -119,39 +146,89 @@ export function QuickEntryModal({
     return activeCategories
   }, [activeCategories, type])
 
+  const handleQuickCreateCashAccount = async () => {
+    setCreatingAcc(true)
+    try {
+      const created = await upsertAccount({
+        name: 'Cash Wallet',
+        type: 'cash',
+        currency: dataset.preferences.currency,
+        openingBalanceMinor: 0,
+        color: '#16a34a',
+        includeInNetWorth: true,
+        archived: false,
+      })
+      setAccountId(created.id)
+      setFormError('')
+      toast.success('Cash Wallet created — you can save your transaction now!')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not create account'
+      setFormError(msg)
+      toast.error(msg)
+    } finally {
+      setCreatingAcc(false)
+    }
+  }
+
   const handleConfirmNatural = async () => {
-    if (!parsed || parsed.amountMinor <= 0 || !parsed.accountId) {
-      toast.error('Please enter an amount and ensure at least one account exists')
+    setFormError('')
+    if (!parsed || parsed.amountMinor <= 0) {
+      setFormError('Please include a valid amount (e.g. "Lunch 150 cash").')
       return
     }
-    await createTransaction({
-      type: parsed.type,
-      amountMinor: parsed.amountMinor,
-      accountId: parsed.accountId,
-      categoryId: parsed.categoryId,
-      dateKey: todayKey,
-      payee: parsed.payee,
-      notes: parsed.notes,
-      isOfficeExpense:
-        parsed.categoryId === 'cat_office_food' || parsed.categoryId === 'cat_office_transport',
-    })
-    toast.success('Transaction saved')
-    onClose()
+    if (!parsed.accountId) {
+      setFormError('Create an account first using the button above.')
+      return
+    }
+    setSaving(true)
+    try {
+      const saved = await createTransaction({
+        type: parsed.type,
+        amountMinor: parsed.amountMinor,
+        accountId: parsed.accountId,
+        categoryId: parsed.categoryId,
+        dateKey: todayKey,
+        payee: parsed.payee,
+        notes: parsed.notes,
+        isOfficeExpense:
+          parsed.categoryId === 'cat_office_food' || parsed.categoryId === 'cat_office_transport',
+      })
+      if (!saved) {
+        setFormError('Transaction could not be saved. Please try again.')
+        return
+      }
+      toast.success('Transaction saved')
+      onClose()
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save transaction'
+      setFormError(msg)
+      toast.error(msg)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!accountId) {
-      toast.error('Please create/select an account first')
+    setFormError('')
+
+    const resolvedAccountId = accountId || activeAccounts[0]?.id || ''
+    if (!resolvedAccountId) {
+      setFormError('Please create an account first (use "Create Cash Wallet" above).')
+      toast.error('Please create an account first')
       return
     }
     const amountMinor = parseAmountToMinor(amount)
     if (type !== 'adjustment' && amountMinor <= 0) {
-      toast.error('Amount must be greater than zero')
+      setFormError('Amount must be greater than zero.')
       return
     }
-    if (type === 'transfer' && (!toAccountId || toAccountId === accountId)) {
-      toast.error('Please choose a different destination account')
+    if (type === 'adjustment' && amountMinor === 0) {
+      setFormError('Adjustment amount cannot be zero.')
+      return
+    }
+    if (type === 'transfer' && (!toAccountId || toAccountId === resolvedAccountId)) {
+      setFormError('Please choose a different destination account for a transfer.')
       return
     }
 
@@ -162,7 +239,7 @@ export function QuickEntryModal({
         .filter((s) => s.amountMinor > 0)
       const splitSum = finalSplits.reduce((a, b) => a + b.amountMinor, 0)
       if (splitSum !== amountMinor) {
-        toast.error('Split amounts must add up exactly to the total transaction amount')
+        setFormError('Split amounts must add up exactly to the total transaction amount.')
         return
       }
     }
@@ -172,45 +249,59 @@ export function QuickEntryModal({
       .map((s) => s.trim())
       .filter(Boolean)
 
-    if (editingTx) {
-      await updateTransaction({
-        ...editingTx,
-        type,
-        amountMinor,
-        feeMinor: parseAmountToMinor(fee),
-        interestMinor: parseAmountToMinor(interest),
-        accountId,
-        toAccountId: type === 'transfer' ? toAccountId : null,
-        categoryId: type === 'transfer' || type === 'adjustment' ? null : categoryId,
-        dateKey,
-        payee: payee || null,
-        notes: notes || null,
-        tags,
-        splits: finalSplits,
-        isOfficeExpense,
-        receiptName: receiptName || null,
-      })
-      toast.success('Transaction updated')
-    } else {
-      await createTransaction({
-        type,
-        amountMinor,
-        feeMinor: parseAmountToMinor(fee),
-        interestMinor: parseAmountToMinor(interest),
-        accountId,
-        toAccountId: type === 'transfer' ? toAccountId : null,
-        categoryId: type === 'transfer' || type === 'adjustment' ? null : categoryId,
-        dateKey,
-        payee: payee || null,
-        notes: notes || null,
-        tags,
-        splits: finalSplits,
-        isOfficeExpense,
-        receiptName: receiptName || null,
-      })
-      toast.success('Transaction added')
+    setSaving(true)
+    try {
+      if (editingTx) {
+        await updateTransaction({
+          ...editingTx,
+          type,
+          amountMinor,
+          feeMinor: parseAmountToMinor(fee),
+          interestMinor: parseAmountToMinor(interest),
+          accountId: resolvedAccountId,
+          toAccountId: type === 'transfer' ? toAccountId : null,
+          categoryId: type === 'transfer' || type === 'adjustment' ? null : categoryId,
+          dateKey,
+          payee: payee || null,
+          notes: notes || null,
+          tags,
+          splits: finalSplits,
+          isOfficeExpense,
+          receiptName: receiptName || null,
+        })
+        toast.success('Transaction updated')
+        onClose()
+      } else {
+        const saved = await createTransaction({
+          type,
+          amountMinor,
+          feeMinor: parseAmountToMinor(fee),
+          interestMinor: parseAmountToMinor(interest),
+          accountId: resolvedAccountId,
+          toAccountId: type === 'transfer' ? toAccountId : null,
+          categoryId: type === 'transfer' || type === 'adjustment' ? null : categoryId,
+          dateKey,
+          payee: payee || null,
+          notes: notes || null,
+          tags,
+          splits: finalSplits,
+          isOfficeExpense,
+          receiptName: receiptName || null,
+        })
+        if (!saved) {
+          setFormError('Transaction could not be saved. Please check your entries.')
+          return
+        }
+        toast.success('Transaction added')
+        onClose()
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save transaction'
+      setFormError(msg)
+      toast.error(msg)
+    } finally {
+      setSaving(false)
     }
-    onClose()
   }
 
   return (
@@ -220,16 +311,52 @@ export function QuickEntryModal({
       title={editingTx ? 'Edit Transaction' : 'Quick Add Transaction'}
       description={
         activeAccounts.length === 0
-          ? 'Create an account first in Accounts or run Onboarding.'
+          ? 'Create an account first so your transaction can be tracked accurately.'
           : 'Log an expense in under 5 seconds using natural language or the full form.'
       }
       maxWidth="max-w-lg"
     >
+      {/* Inline 0-Account Fix — users are never silently blocked */}
+      {activeAccounts.length === 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <Wallet className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>No accounts found. Create one to save transactions.</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              className="h-7 px-2.5 text-[11px]"
+              disabled={creatingAcc}
+              onClick={() => void handleQuickCreateCashAccount()}
+            >
+              <Plus className="h-3 w-3" />
+              {creatingAcc ? 'Creating...' : 'Create Cash Wallet'}
+            </Button>
+            <Link to="/accounts" onClick={onClose} className="text-[11px] font-medium underline">
+              Manage
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {formError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+        >
+          {formError}
+        </div>
+      )}
+
       {!editingTx && (
         <div className="mb-4 flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
           <button
             type="button"
-            onClick={() => setMode('natural')}
+            onClick={() => {
+              setFormError('')
+              setMode('natural')
+            }}
             className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition ${
               mode === 'natural'
                 ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
@@ -241,7 +368,10 @@ export function QuickEntryModal({
           </button>
           <button
             type="button"
-            onClick={() => setMode('form')}
+            onClick={() => {
+              setFormError('')
+              setMode('form')
+            }}
             className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-medium transition ${
               mode === 'form'
                 ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
@@ -263,7 +393,7 @@ export function QuickEntryModal({
               value={nlText}
               onChange={(e) => setNlText(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && parsed && parsed.amountMinor > 0) {
+                if (e.key === 'Enter' && parsed && parsed.amountMinor > 0 && !saving) {
                   e.preventDefault()
                   void handleConfirmNatural()
                 }
@@ -353,74 +483,91 @@ export function QuickEntryModal({
                 </Button>
                 <Button
                   size="sm"
-                  disabled={parsed.amountMinor <= 0 || !parsed.accountId}
-                  onClick={handleConfirmNatural}
+                  disabled={saving || parsed.amountMinor <= 0 || !parsed.accountId}
+                  onClick={() => void handleConfirmNatural()}
                 >
-                  Confirm & Save
+                  {saving ? 'Saving...' : 'Confirm & Save'}
                 </Button>
               </div>
             </div>
           )}
 
           {/* One-tap presets from user settings */}
-          {(dataset.preferences.dailyTransportMinor > 0 || dataset.preferences.dailyFoodMinor > 0) && (
-            <div>
-              <p className="mb-1.5 text-[11px] font-medium text-slate-500">Office Presets</p>
-              <div className="flex flex-wrap gap-2">
-                {dataset.preferences.dailyTransportMinor > 0 && activeAccounts[0] && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      await createTransaction({
-                        type: 'expense',
-                        amountMinor: dataset.preferences.dailyTransportMinor,
-                        accountId: activeAccounts[0].id,
-                        categoryId: 'cat_office_transport',
-                        dateKey: todayKey,
-                        payee: 'Office Commute',
-                        isOfficeExpense: true,
-                      })
-                      toast.success('Office commute logged')
-                      onClose()
-                    }}
-                  >
-                    Commute{' '}
-                    {formatMoney(dataset.preferences.dailyTransportMinor, {
-                      currency: dataset.preferences.currency,
-                    })}
-                  </Button>
-                )}
-                {dataset.preferences.dailyFoodMinor > 0 && activeAccounts[0] && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      await createTransaction({
-                        type: 'expense',
-                        amountMinor: dataset.preferences.dailyFoodMinor,
-                        accountId: activeAccounts[0].id,
-                        categoryId: 'cat_office_food',
-                        dateKey: todayKey,
-                        payee: 'Office Food',
-                        isOfficeExpense: true,
-                      })
-                      toast.success('Office food logged')
-                      onClose()
-                    }}
-                  >
-                    Office Food{' '}
-                    {formatMoney(dataset.preferences.dailyFoodMinor, {
-                      currency: dataset.preferences.currency,
-                    })}
-                  </Button>
-                )}
+          {(dataset.preferences.dailyTransportMinor > 0 || dataset.preferences.dailyFoodMinor > 0) &&
+            activeAccounts[0] && (
+              <div>
+                <p className="mb-1.5 text-[11px] font-medium text-slate-500">Office Presets</p>
+                <div className="flex flex-wrap gap-2">
+                  {dataset.preferences.dailyTransportMinor > 0 && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={saving}
+                      onClick={async () => {
+                        setSaving(true)
+                        try {
+                          const saved = await createTransaction({
+                            type: 'expense',
+                            amountMinor: dataset.preferences.dailyTransportMinor,
+                            accountId: activeAccounts[0].id,
+                            categoryId: 'cat_office_transport',
+                            dateKey: todayKey,
+                            payee: 'Office Commute',
+                            isOfficeExpense: true,
+                          })
+                          if (saved) {
+                            toast.success('Office commute logged')
+                            onClose()
+                          }
+                        } finally {
+                          setSaving(false)
+                        }
+                      }}
+                    >
+                      Commute{' '}
+                      {formatMoney(dataset.preferences.dailyTransportMinor, {
+                        currency: dataset.preferences.currency,
+                      })}
+                    </Button>
+                  )}
+                  {dataset.preferences.dailyFoodMinor > 0 && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={saving}
+                      onClick={async () => {
+                        setSaving(true)
+                        try {
+                          const saved = await createTransaction({
+                            type: 'expense',
+                            amountMinor: dataset.preferences.dailyFoodMinor,
+                            accountId: activeAccounts[0].id,
+                            categoryId: 'cat_office_food',
+                            dateKey: todayKey,
+                            payee: 'Office Food',
+                            isOfficeExpense: true,
+                          })
+                          if (saved) {
+                            toast.success('Office food logged')
+                            onClose()
+                          }
+                        } finally {
+                          setSaving(false)
+                        }
+                      }}
+                    >
+                      Office Food{' '}
+                      {formatMoney(dataset.preferences.dailyFoodMinor, {
+                        currency: dataset.preferences.currency,
+                      })}
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
         </div>
       ) : (
-        <form onSubmit={handleSubmitForm} className="space-y-3.5">
+        <form onSubmit={(e) => void handleSubmitForm(e)} className="space-y-3.5" noValidate>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="tx-type">Type</Label>
@@ -437,14 +584,16 @@ export function QuickEntryModal({
               </Select>
             </div>
             <div>
-              <Label htmlFor="tx-amount">Amount ({dataset.preferences.currency})</Label>
+              <Label htmlFor="tx-amount">
+                Amount ({dataset.preferences.currency})
+                {type === 'adjustment' ? ' (+ / -)' : ''}
+              </Label>
               <Input
                 id="tx-amount"
                 inputMode="decimal"
-                placeholder="0.00"
+                placeholder={type === 'adjustment' ? 'e.g. 500 or -200' : '0.00'}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                required
               />
             </div>
           </div>
@@ -458,8 +607,9 @@ export function QuickEntryModal({
                 id="tx-account"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                required
+                disabled={activeAccounts.length === 0}
               >
+                {activeAccounts.length === 0 && <option value="">No accounts yet</option>}
                 {activeAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -475,8 +625,9 @@ export function QuickEntryModal({
                   id="tx-to-account"
                   value={toAccountId}
                   onChange={(e) => setToAccountId(e.target.value)}
-                  required
+                  disabled={activeAccounts.length < 2}
                 >
+                  {activeAccounts.length < 2 && <option value="">Add a 2nd account</option>}
                   {activeAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
@@ -501,9 +652,9 @@ export function QuickEntryModal({
               </div>
             ) : (
               <div>
-                <Label htmlFor="tx-date-adj">Date</Label>
+                <Label htmlFor="tx-date">Date</Label>
                 <Input
-                  id="tx-date-adj"
+                  id="tx-date"
                   type="date"
                   value={dateKey}
                   onChange={(e) => setDateKey(e.target.value)}
@@ -513,17 +664,18 @@ export function QuickEntryModal({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="tx-date">Date</Label>
-              <Input
-                id="tx-date"
-                type="date"
-                value={dateKey}
-                onChange={(e) => setDateKey(e.target.value)}
-                required
-              />
-            </div>
-            <div>
+            {type !== 'adjustment' && (
+              <div>
+                <Label htmlFor="tx-date">Date</Label>
+                <Input
+                  id="tx-date"
+                  type="date"
+                  value={dateKey}
+                  onChange={(e) => setDateKey(e.target.value)}
+                />
+              </div>
+            )}
+            <div className={type === 'adjustment' ? 'col-span-2' : ''}>
               <Label htmlFor="tx-payee">Payee / Description</Label>
               <Input
                 id="tx-payee"
@@ -684,7 +836,9 @@ export function QuickEntryModal({
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit">{editingTx ? 'Save Changes' : 'Add Transaction'}</Button>
+            <Button type="submit" disabled={saving || activeAccounts.length === 0}>
+              {saving ? 'Saving...' : editingTx ? 'Save Changes' : 'Add Transaction'}
+            </Button>
           </div>
         </form>
       )}

@@ -51,6 +51,36 @@ const SyncRequestSchema = z.object({
   mutations: z.array(SyncMutationSchema).max(500),
 })
 
+const TIMESTAMP_FIELDS = [
+  'createdAt',
+  'updatedAt',
+  'occurredAt',
+  'deletedAt',
+  'expiresAt',
+  'startedAt',
+  'completedAt',
+]
+
+function sanitizePayload(raw: Record<string, unknown>, userId: string): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...raw, userId }
+  // Remove client-only metadata fields not present in PostgreSQL tables
+  delete out.receiptName
+  for (const field of TIMESTAMP_FIELDS) {
+    const val = out[field]
+    if (typeof val === 'string' && val.length > 0) {
+      const parsedDate = new Date(val)
+      if (!Number.isNaN(parsedDate.getTime())) {
+        out[field] = parsedDate
+      } else {
+        delete out[field]
+      }
+    } else if (val === null && (field === 'createdAt' || field === 'updatedAt')) {
+      delete out[field]
+    }
+  }
+  return out
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return sendError(res, 405, 'METHOD_NOT_ALLOWED', 'Only POST is allowed')
@@ -75,8 +105,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   for (const m of parsed.data.mutations) {
     try {
-      // Strictly overwrite userId with session userId to guarantee cross-user isolation.
-      const data = { ...(m.payload ?? {}), userId: uid } as Record<string, unknown>
+      // Strictly overwrite userId with session userId & coerce ISO timestamp strings to Date
+      const data = sanitizePayload(m.payload ?? {}, uid)
 
       if (m.action === 'delete') {
         switch (m.entity) {
@@ -161,9 +191,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               .values({
                 ...(data as typeof transactions.$inferInsert),
                 id: m.recordId,
-                occurredAt: data.occurredAt ? new Date(String(data.occurredAt)) : new Date(),
+                occurredAt: data.occurredAt instanceof Date ? data.occurredAt : new Date(),
               })
-              .onConflictDoNothing()
+              .onConflictDoUpdate({
+                target: transactions.id,
+                set: {
+                  ...(data as Partial<typeof transactions.$inferInsert>),
+                  userId: uid,
+                  updatedAt: new Date(),
+                },
+              })
             break
           case 'ledgerEntries':
             await db
